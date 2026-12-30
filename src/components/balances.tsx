@@ -1,8 +1,8 @@
 import { uuidv7, type Group } from '@app/contract';
 import { discardChange, messageOf, recordTransfer, undoBatch, useBalances, useDebts } from '@app/data';
-import { formatMoney, paysNext, type CurrencyDebt } from '@app/money';
+import { formatMoney, type CurrencyDebt } from '@app/money';
 import { useRouter } from '@app/nav';
-import { Banner, Button, List, percent, tabular, Text, today, Track, useColors, useOverlays } from '@app/ui';
+import { Button, List, percent, tabular, Text, today, Track, useColors, useOverlays } from '@app/ui';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { t } from '@/i18n';
@@ -29,8 +29,6 @@ export function GroupBalances({ group: g }: { group: Group }) {
   const even = people.filter((m) => !balances.some((b) => b.memberId === m.id));
   const largest = new Map<string, bigint>();
   for (const b of lines) largest.set(b.currency, abs(b.amountMinor) > (largest.get(b.currency) ?? 0n) ? abs(b.amountMinor) : largest.get(b.currency)!);
-  // Only worth saying when several people could pay: the one furthest behind evens things out the most.
-  const next = people.length > 2 ? paysNext(balances, g.currency) : null;
   const settleAll = async () => {
     if (!(await confirm({ title: t('Settle everyone at once?'), body: t('This notes every payment in the list as made today. No money moves. You can undo it right after.'), confirm: t('Record them all') }))) return;
     await run(async () => {
@@ -64,7 +62,6 @@ export function GroupBalances({ group: g }: { group: Group }) {
           {write && debts.length > 1 ? <Button kind="secondary" icon="check-all" label={t('Settle everyone at once')} busy={busy} onPress={() => void settleAll()} /> : null}
         </>
       ) : <List>{[<View key="done" style={{ padding: 20 }}><Text tone="textMuted" center>{t('Everyone is settled up.')}</Text></View>]}</List>}
-      {next ? <Banner icon="arrow-right">{next.memberId === g.myMemberId ? t('It’s your turn to pay next, to even things out.') : t('It’s {name}’s turn to pay next, to even things out.', { name: nameIn(g, next.memberId) })}</Banner> : null}
       <Section title={t('Where everyone stands')} />
       <View style={{ backgroundColor: c.surface, borderRadius: 22, paddingVertical: 8, overflow: 'hidden', borderWidth: 1, borderColor: c.edge }}>
         {lines.map((b) => {
