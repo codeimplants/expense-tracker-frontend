@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ES2024", "DOM", "DOM.Iterable"], "jsx": "react-jsx", "types": ["node"],
+    "customConditions": ["react-native"],
+    "strict": true, "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": false, "noUnusedLocals": true, "noUnusedParameters": true, "noImplicitOverride": true,
+    "verbatimModuleSyntax": true, "resolveJsonModule": true, "esModuleInterop": true, "skipLibCheck": true, "noEmit": true, "allowImportingTsExtensions": false,
+    "paths": {
+      "@app/contract": ["./src/shared/contract/index.ts"], "@app/money": ["./src/shared/money/index.ts"], "@app/data": ["./src/data/index.ts"], "@app/data/*": ["./src/data/*"],
+      "@app/ui": ["./src/ui/index.ts"], "@app/nav": ["./src/nav/index.tsx"], "@app/sdk": ["./src/sdk/index.ts"], "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src", "test", "*.d.ts"]
+}

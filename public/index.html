@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+  <title>Expense Manager</title>
+  <meta name="description" content="Share costs with friends, flatmates and fellow travellers, and see who owes whom.">
+  <meta name="theme-color" content="#FFD3B5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#5A2F35" media="(prefers-color-scheme: dark)">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple.png">
+  <link rel="preload" href="/fonts/figtree-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/figtree-600.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face { font-family: Figtree_400Regular; src: url(/fonts/figtree-400.woff2) format('woff2'); font-display: swap; }
+    @font-face { font-family: Figtree_500Medium; src: url(/fonts/figtree-500.woff2) format('woff2'); font-display: swap; }
+    @font-face { font-family: Figtree_600SemiBold; src: url(/fonts/figtree-600.woff2) format('woff2'); font-display: swap; }
+    @font-face { font-family: Figtree_700Bold; src: url(/fonts/figtree-700.woff2) format('woff2'); font-display: swap; }
+    html, body, #root { height: 100%; margin: 0; }
+    body { overflow: hidden; overscroll-behavior-y: contain; background: #F6F1FA; font-family: Figtree_400Regular, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    #root { display: flex; }
+    #boot { position: fixed; inset: 0; display: grid; place-items: center; background: inherit; }
+    #boot img { width: 72px; height: 72px; border-radius: 18px; }
+    @media (prefers-color-scheme: dark) { body { background: #1B1522; } }
+    @media (prefers-reduced-motion: no-preference) { #boot img { animation: boot 1.4s ease-in-out infinite alternate; } @keyframes boot { to { opacity: .55; } } }
+    noscript { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: #F6F1FA; color: #2E1F3D; z-index: 1; }
+  </style>
+</head>
+<body>
+  <noscript>Expense Manager needs JavaScript. Turn it on in your browser’s settings, then reload this page.</noscript>
+  <div id="root"></div>
+  <div id="boot" role="status" aria-label="Loading"><img src="/icons/icon-192.png" alt=""></div>
+</body>
+</html>
