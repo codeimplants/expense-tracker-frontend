@@ -131,6 +131,12 @@ dependencies {
     }
 }
 
+// Google Analytics. google-services.json lists the app IDs that Firebase knows. A test build has its own ID (".dev"): until that one is
+// added in Firebase too, test builds are made without Google Analytics.
+def firebaseFile = file("google-services.json")
+def firebaseIds = firebaseFile.exists() ? new groovy.json.JsonSlurper().parse(firebaseFile).client*.client_info*.android_client_info*.package_name : []
+if (firebaseIds.contains("com.codeimplants.expensemanager" + (forTesting ? ".$appEnv" : ""))) apply plugin: "com.google.gms.google-services"
+
 // The API on this computer is plain http. Every other release build allows https only.
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
