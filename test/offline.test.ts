@@ -46,6 +46,20 @@ describe('without a connection', () => {
     const shown = applyOps({ groups: [], friends: [] } as unknown as Parameters<typeof applyOps>[0], q.items.get(), { userId: id(9), name: 'Me' });
     expect(shown.groups.map((g) => [g.name, g.members.map((m) => m.name)])).toEqual([['Goa', ['Me', 'Asha']]]);
   });
+  it('shows a picture for a new group at once, and sends it after the group', async () => {
+    up = false;
+    const q = make();
+    const photo = op({ kind: 'photo', id: NOTE, isNew: true, makes: [NOTE], name: 'Goa', body: { mime: 'image/jpeg' } });
+    await q.add({ type: 'op', op: newGroup, expenseIds: [], groupIds: [GROUP] });
+    await q.add({ type: 'op', op: photo, expenseIds: [], groupIds: [GROUP] });
+    const shown = () => applyOps({ groups: [], friends: [] } as unknown as Parameters<typeof applyOps>[0], q.items.get(), { userId: id(9), name: 'Me' }).groups[0]!.photoId;
+    expect(shown()).toBe(NOTE);
+    await q.add({ type: 'op', op: op({ kind: 'photo', act: 'delete', id: NOTE }), expenseIds: [], groupIds: [GROUP] });
+    expect(shown()).toBeNull();
+    up = true;
+    await q.flush();
+    expect(sent).toEqual(['group.save@null', 'photo.save@null', 'photo.delete@null']);
+  });
   it('gives a second edit the version that the first one got', async () => {
     up = false;
     const q = make();

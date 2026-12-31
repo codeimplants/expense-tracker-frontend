@@ -11,6 +11,7 @@ import { dayOf, daysIn, ranked, running, shiftMonth, spendingIn, type Range } fr
 import { CategoryShare, ChartCard, ChartGrid, useCategoryColor, WeekdayChart } from '@/components/spending-charts';
 import { useNewExpense } from '@/components/tab-bar';
 import { groupTitle, plural } from '@/components/words';
+import { GroupPicture } from '@/components/group-picture';
 
 /** Your own spending in every group together: only your share, never what others owe. */
 export default function Spending() {
@@ -89,7 +90,7 @@ function Charts({ sums }: { sums: Sums }) {
           )}
           <ChartCard title={t('By day of the week')}><WeekdayChart key={range} title={t('By day of the week')} amounts={s.byWeekday} money={money} /></ChartCard>
           <ChartCard title={t('By group and friend')}>
-            <BarList bars={places.map(([id, v]) => { const g = groups.find((x) => x.id === id); return { key: id, label: g ? groupTitle(g) : t('Another group'), left: <IconTile icon={g?.hidden ? 'person' : groupIcon[g?.type ?? 'other']} color={g?.color ?? '#4F46E5'} size={40} />, value: v, valueText: money(v) }; })} />
+            <BarList bars={places.map(([id, v]) => { const g = groups.find((x) => x.id === id); return { key: id, label: g ? groupTitle(g) : t('Another group'), left: g ? <GroupPicture g={g} size={40} /> : <IconTile icon={groupIcon.other} color="#4F46E5" size={40} />, value: v, valueText: money(v) }; })} />
           </ChartCard>
         </ChartGrid>
       ) : <Empty icon="chart" title={t('Nothing spent in this time')} body={t('Choose a longer time above to see more.')} />}

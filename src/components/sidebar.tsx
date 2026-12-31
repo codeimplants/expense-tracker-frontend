@@ -1,6 +1,6 @@
 import { useGroups, useNotifications, useSession, myBalances, type CurrencyAmount } from '@app/data';
 import { useGlobalSearchParams, useRouter, useScreenName, type Href } from '@app/nav';
-import { Avatar, Button, Icon, IconTile, Row, tabular, Text, useColors, type IconName } from '@app/ui';
+import { Avatar, Button, Icon, Row, tabular, Text, useColors, type IconName } from '@app/ui';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { t } from '@/i18n';
@@ -8,8 +8,9 @@ import { Logo } from './logo';
 import { openSettings } from './settings-sheet';
 import { TAB_OF, TABS, useNewExpense } from './tab-bar';
 import { above, amounts, below } from './words';
+import { GroupPicture } from './group-picture';
 
-export const groupIcon = { home: 'house', trip: 'plane', couple: 'heart', event: 'party-popper', other: 'people' } as const;
+export { groupIcon } from './group-picture';
 /** A balance short enough for a side list, still in words. */
 export const shortBalance = (list: readonly CurrencyAmount[], plus = t('you get back'), minus = t('you owe')) => {
   const [a, b] = [above(list), below(list)];
@@ -49,7 +50,7 @@ export function Sidebar() {
         {groups.map((g) => {
           const mine = myBalances(g);
           const first = mine[0];
-          return <Item key={g.id} left={<IconTile icon={groupIcon[g.type]} color={g.color} size={28} />} label={g.name} say={`${g.name}, ${shortBalance(mine) || t('settled up')}`} active={inGroup === g.id} onPress={go(`/group/${g.id}`)} right={first ? <Text variant="small" tone={inGroup === g.id ? 'text' : first.amountMinor > 0n ? 'positive' : 'negative'} style={[tabular, { fontFamily: 'Figtree_600SemiBold' }]}>{amounts([first])}</Text> : null} />;
+          return <Item key={g.id} left={<GroupPicture g={g} size={28} />} label={g.name} say={`${g.name}, ${shortBalance(mine) || t('settled up')}`} active={inGroup === g.id} onPress={go(`/group/${g.id}`)} right={first ? <Text variant="small" tone={inGroup === g.id ? 'text' : first.amountMinor > 0n ? 'positive' : 'negative'} style={[tabular, { fontFamily: 'Figtree_600SemiBold' }]}>{amounts([first])}</Text> : null} />;
         })}
       </ScrollView>
       {profile ? <Pressable role="link" aria-label={`${t('Your account')}, ${profile.name}`} onPress={go('/account')} style={{ minHeight: 48 }}><Row style={{ flex: 1, paddingHorizontal: 10 }}><Avatar name={profile.name} id={`u_${profile.userId}`} size={32} /><Text variant="strong" numberOfLines={1} style={{ flex: 1 }}>{profile.name}</Text></Row></Pressable> : null}

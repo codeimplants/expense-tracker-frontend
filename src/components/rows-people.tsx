@@ -1,12 +1,13 @@
 import type { Group } from '@app/contract';
 import { myBalances, type Person } from '@app/data';
 import { useRouter } from '@app/nav';
-import { Avatar, IconTile, List, ListRow, Row, Text } from '@app/ui';
+import { Avatar, List, ListRow, Row, Text } from '@app/ui';
 import type { ReactNode } from 'react';
 import { t } from '@/i18n';
 import { Owed } from './rows';
-import { groupIcon, shortBalance } from './sidebar';
+import { shortBalance } from './sidebar';
 import { activeMembers, plural } from './words';
+import { GroupPicture } from './group-picture';
 
 export function GroupList({ groups }: { groups: readonly Group[] }) {
   const router = useRouter();
@@ -17,7 +18,7 @@ export function GroupList({ groups }: { groups: readonly Group[] }) {
         const count = activeMembers(g).length;
         const people = count > 1 ? plural(count, 'person', 'people') : t('nobody else here yet');
         return (
-          <ListRow key={g.id} testID="group-row" left={<IconTile icon={groupIcon[g.type]} color={g.color} size={48} />} title={g.name} subtitle={g.archivedAt ? `${people} · ${t('Archived')}` : people}
+          <ListRow key={g.id} testID="group-row" left={<GroupPicture g={g} size={48} />} title={g.name} subtitle={g.archivedAt ? `${people} · ${t('Archived')}` : people}
             label={[g.name, people, shortBalance(mine) || t('settled up')].join(', ')} right={<Owed balances={mine} plus={t('you get back')} minus={t('you owe')} />} onPress={() => router.push(`/group/${g.id}`)} />
         );
       })}

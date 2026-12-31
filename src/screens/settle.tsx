@@ -1,11 +1,11 @@
 import { useFriends, useGroups, type Person } from '@app/data';
 import { useRouter } from '@app/nav';
-import { Avatar, Empty, IconTile, List, ListRow, tabular, Text } from '@app/ui';
+import { Avatar, Empty, List, ListRow, tabular, Text } from '@app/ui';
 import { t } from '@/i18n';
 import { Gate, Page } from '@/components/page';
 import { Section } from '@/components/rows-people';
-import { groupIcon } from '@/components/sidebar';
 import { above, amounts, below, canWrite, plural } from '@/components/words';
+import { GroupPicture } from '@/components/group-picture';
 
 /** Starts from the person, or from a whole group. */
 export default function Settle() {
@@ -25,7 +25,7 @@ export default function Settle() {
             <>
               {owe.length ? <><Section title={t('You owe')} />{rows(owe, below, 'negative')}</> : null}
               {owed.length ? <><Section title={t('Owes you')} />{rows(owed, above, 'positive')}</> : null}
-              {groups.length ? <><Section title={t('Or a whole group')} /><List>{groups.map((g) => <ListRow key={g.id} chevron left={<IconTile icon={groupIcon[g.type]} color={g.color} size={48} />} title={g.name} subtitle={t('{payments} clear everything', { payments: plural(g.debts.length, 'payment') })} onPress={() => router.push(`/group/${g.id}/settle`)} />)}</List></> : null}
+              {groups.length ? <><Section title={t('Or a whole group')} /><List>{groups.map((g) => <ListRow key={g.id} chevron left={<GroupPicture g={g} size={48} />} title={g.name} subtitle={t('{payments} clear everything', { payments: plural(g.debts.length, 'payment') })} onPress={() => router.push(`/group/${g.id}/settle`)} />)}</List></> : null}
             </>
           );
         }}

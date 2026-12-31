@@ -1,13 +1,15 @@
 import { GROUP_COLORS, GROUP_TYPES, uuidv7, type Group, type GroupType, type SaveGroup } from '@app/contract';
-import { groupInput, saveGroup, useFriends, useSession } from '@app/data';
+import { groupInput, removeGroupPhoto, saveGroup, setGroupPhoto, useFriends, useSession, type PickedImage } from '@app/data';
 import { CURRENCIES } from '@app/money';
 import { Avatar, Button, Chip, Field, Icon, IconButton, Input, List, ListRow, Row, SelectButton, Text, useColors, useOverlays } from '@app/ui';
 import { useRouter } from '@app/nav';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import { useStale } from './conflict';
 import { Page, useAction, useBack, useSaveCheck, useUnsavedGuard } from './page';
+import { GroupPicture } from './group-picture';
 import { CurrencySheet } from './pickers';
+import { usePhoto } from './receipts';
 import { groupIcon } from './sidebar';
 import { orKept } from './words';
 import { currencyName, t } from '@/i18n';
@@ -32,7 +34,11 @@ export function GroupForm({ group, back, kind }: { group?: Group; back: string; 
   const [person, setPerson] = useState('');
   const [picking, setPicking] = useState(false);
   const [tried, setTried] = useState(false);
-  const dirty = JSON.stringify(form) !== JSON.stringify(start) || person.trim() !== '';
+  /** Undefined: not changed. Null: taken away. */
+  const [photo, setPhoto] = useState<PickedImage | null>();
+  const choosePhoto = usePhoto(t('Group photo'), 1000);
+  const edited = JSON.stringify(form) !== JSON.stringify(start) || person.trim() !== '';
+  const dirty = edited || photo !== undefined;
   const leave = useUnsavedGuard(dirty);
   const addName = (people = form.people): Draft[] => {
     const name = person.trim();
@@ -45,14 +51,26 @@ export function GroupForm({ group, back, kind }: { group?: Group; back: string; 
     void run(async () => {
       const { people: _p, ...fields } = form;
       const members = addName();
-      await saveOver('this group', group?.version ?? null, (baseVersion) => saveGroup(ids.group, group ? groupInput(group, { ...fields, name: form.name.trim(), baseVersion }) : { ...fields, name: form.name.trim(), simplifyDebts: false, archived: false, defaultSplit: null, baseVersion: null, myMemberId: ids.me, members }));
+      if (!group || edited) await saveOver('this group', group?.version ?? null, (baseVersion) => saveGroup(ids.group, group ? groupInput(group, { ...fields, name: form.name.trim(), baseVersion }) : { ...fields, name: form.name.trim(), simplifyDebts: false, archived: false, defaultSplit: null, baseVersion: null, myMemberId: ids.me, members }));
+      const to = { id: ids.group, name: form.name.trim() };
+      if (photo) await setGroupPhoto(to, photo);
+      else if (photo === null && group?.photoId) await removeGroupPhoto(to, group.photoId);
       toast(orKept(group ? t('Saved.') : t('{x} is ready.', { x: form.name.trim() })));
       leave(group ? goBack : () => router.replace(`/group/${ids.group}`));
     });
   };
+  const pick = () => void run(async () => { const p = await choosePhoto(); if (p) setPhoto(p); });
+  const has = photo !== undefined ? photo !== null : !!group?.photoId;
   const cur = CURRENCIES.find((x) => x.code === form.currency)!;
   return (
     <Page back={back} closes title={group ? t('Edit group') : t('New group')} footer={<Button label={group ? t('Save') : t('Create group')} busy={busy} onPress={save} />}>
+      <View style={{ alignItems: 'center', gap: 6 }}>
+        <Pressable role="button" aria-label={has ? t('Change photo') : t('Add a photo')} onPress={pick}>
+          {photo ? <Image testID="group-photo" source={{ uri: photo.uri }} resizeMode="cover" style={{ width: 88, height: 88, borderRadius: 28 }} /> : <GroupPicture g={{ type: form.type, color: form.color, hidden: false, photoId: photo === null ? null : group?.photoId ?? null }} size={88} />}
+          <View aria-hidden style={{ position: 'absolute', right: -6, bottom: -6, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: c.brand, borderWidth: 3, borderColor: c.bg }}><Icon name="camera" size={16} color={c.onBrand} /></View>
+        </Pressable>
+        <Row gap={4}><Button kind="plain" small label={has ? t('Change photo') : t('Add a photo')} onPress={pick} />{has ? <Button kind="plain" small label={t('Remove photo')} onPress={() => setPhoto(group?.photoId ? null : undefined)} /> : null}</Row>
+      </View>
       {/* Runs to the edges of the screen, so a tile that is cut off shows there is more to see. */}
       <ScrollView horizontal role="radiogroup" aria-label={t('What kind of group is it?')} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -16, flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 16 }}>
         {GROUP_TYPES.map((k) => {

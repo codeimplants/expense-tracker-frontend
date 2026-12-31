@@ -109,6 +109,8 @@ export const zGroup = z.object({
   type: z.enum(GROUP_TYPES),
   currency: z.string(),
   color: z.string(),
+  /** The attachment that is the group's picture. Null: its icon is shown. */
+  photoId: zId.nullable().default(null),
   simplifyDebts: z.boolean(),
   hidden: z.boolean(),
   defaultSplit: zDefaultSplit.nullable(),

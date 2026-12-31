@@ -1,15 +1,15 @@
 import { categoryById, type SearchFilter } from '@app/contract';
 import { useFriends, useGroups, useSearch } from '@app/data';
-import { Banner, Button, Chip, Chips, DateField, Empty, Field, IconTile, Input, List, PickSheet, Row, SelectButton, Sheet, Stack, Text, Avatar, dateText } from '@app/ui';
+import { Banner, Button, Chip, Chips, DateField, Empty, Field, Input, List, PickSheet, Row, SelectButton, Sheet, Stack, Text, Avatar, dateText } from '@app/ui';
 import { useLocalSearchParams, useRouter } from '@app/nav';
 import { formatMoney } from '@app/money';
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Gate, Page } from '@/components/page';
 import { CategorySheet } from '@/components/pickers';
 import { ExpenseRow } from '@/components/rows';
-import { groupIcon } from '@/components/sidebar';
 import { groupTitle, plural } from '@/components/words';
 import { t } from '@/i18n';
+import { GroupPicture } from '@/components/group-picture';
 
 const KINDS = { expense: 'Expenses', income: 'Money received', transfer: 'Payments' } as const;
 interface Filters { kind: keyof typeof KINDS | null; group: string | null; person: string | null; category: string | null; from: string | null; to: string | null; min: string; max: string }
@@ -71,7 +71,7 @@ export default function SearchPage() {
         <Row style={{ alignItems: 'flex-start' }}><Stack style={{ flex: 1 }}><Field label={t('At least')} value={draftMin} onChangeText={setMin} inputMode="decimal" placeholder="0" error={draftMin.trim() && !AMOUNT.test(draftMin.trim()) ? t('Enter a number.') : null} /></Stack><Stack style={{ flex: 1 }}><Field label={t('At most')} value={draftMax} onChangeText={setMax} inputMode="decimal" placeholder={t('Any')} error={draftMax.trim() && !AMOUNT.test(draftMax.trim()) ? t('Enter a number.') : null} /></Stack></Row>
         <Text variant="small" tone="textMuted">{t('Amounts are compared in each expense’s own currency.')}</Text>
       </Sheet>
-      <PickSheet open={sheet === 'group'} onClose={() => setSheet('filters')} title={t('Group')} value={f.group ?? ''} onPick={(v) => setF({ ...f, group: v || null })} options={[{ key: '', label: t('Any group') }, ...groups.filter((g) => !g.hidden).map((g) => ({ key: g.id, label: g.name, left: <IconTile icon={groupIcon[g.type]} color={g.color} size={36} /> }))]} />
+      <PickSheet open={sheet === 'group'} onClose={() => setSheet('filters')} title={t('Group')} value={f.group ?? ''} onPick={(v) => setF({ ...f, group: v || null })} options={[{ key: '', label: t('Any group') }, ...groups.filter((g) => !g.hidden).map((g) => ({ key: g.id, label: g.name, left: <GroupPicture g={g} size={36} /> }))]} />
       <PickSheet open={sheet === 'person'} onClose={() => setSheet('filters')} title={t('Person')} value={f.person ?? ''} onPick={(v) => setF({ ...f, person: v || null })} options={[{ key: '', label: t('Anyone') }, ...people.map((x) => ({ key: x.key, label: x.name, left: <Avatar name={x.name} id={x.key} size={36} /> }))]} />
       <CategorySheet own={own} open={sheet === 'category'} onClose={() => setSheet('filters')} value={f.category} onPick={(category) => setF({ ...f, category })} />
     </Page>

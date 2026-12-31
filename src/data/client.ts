@@ -33,9 +33,9 @@ function withVersion(op: Op): Op {
 async function sendOp(waiting: Op): Promise<unknown> {
   const op = withVersion(waiting);
   const { method, path, body } = callOf(op);
-  if (op.kind === 'receipt' && op.act === 'save') {
+  if ((op.kind === 'receipt' || op.kind === 'photo') && op.act === 'save') {
     const photo = await platform.files.get(op.id, String(op.body.mime));
-    if (!photo) throw new ApiFailure(410, 'gone', 'That photo is no longer on this device. Add it again from the expense.');
+    if (!photo) throw new ApiFailure(410, 'gone', op.kind === 'photo' ? 'That photo is no longer on this device. Choose it again.' : 'That photo is no longer on this device. Add it again from the expense.');
     const form = new FormData();
     await platform.addFile(form, photo);
     return request(method, path, { form, timeoutMs: 60_000 });
@@ -136,6 +136,7 @@ function opSynced(op: Op, answer: unknown, at: string): void {
     }
     void platform.files.remove(op.id).catch(() => {});
   }
+  if (op.kind === 'photo') void platform.files.remove(op.id).catch(() => {});
   if (op.kind === 'group' && (op.act === 'delete' || op.act === 'leave')) queryClient.removeQueries({ queryKey: ['expenses', op.id] });
   if (op.kind === 'group' && (op.act === 'delete' || op.act === 'restore')) void queryClient.invalidateQueries({ queryKey: ['deleted-groups'] });
   if (op.kind !== 'memory' && op.kind !== 'read') refreshGroup(op.kind === 'group' ? op.id : op.groupId ?? undefined);

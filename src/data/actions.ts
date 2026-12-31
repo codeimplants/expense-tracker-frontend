@@ -79,7 +79,7 @@ export const retryChange = (id: string, overVersion?: number) => queue.retry(id,
 export async function discardChange(id: string): Promise<void> {
   const op = queue.items.get().find((c) => c.id === id)?.op;
   await queue.discard(id);
-  if (op?.kind === 'receipt') await platform.files.remove(op.id).catch(() => {});
+  if (op?.kind === 'receipt' || op?.kind === 'photo') await platform.files.remove(op.id).catch(() => {});
   if (op?.kind === 'profile') await refreshProfile().catch(() => {});
 }
 
@@ -233,6 +233,14 @@ export async function sendKeptPhoto(id: string, groupId: string, expenseId: stri
 }
 export async function addReceipt(groupId: string, expenseId: string, image: PickedImage): Promise<void> {
   await sendKeptPhoto(await keepPhoto(image), groupId, expenseId, image.mime);
+}
+/** Makes a photo the picture of a group, for everyone in it. */
+export async function setGroupPhoto(group: Pick<Group, 'id' | 'name'>, image: PickedImage): Promise<void> {
+  const id = await keepPhoto(image);
+  await perform({ kind: 'photo', id, groupId: group.id, isNew: true, makes: [id], name: group.name, body: { mime: image.mime } });
+}
+export async function removeGroupPhoto(group: Pick<Group, 'id' | 'name'>, photoId: string): Promise<void> {
+  await perform({ kind: 'photo', act: 'delete', id: photoId, groupId: group.id, name: group.name });
 }
 export async function deleteReceipt(id: string, groupId: string, expenseId?: string): Promise<void> {
   // Never sent, so there is nothing to delete on the server.

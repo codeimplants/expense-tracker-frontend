@@ -7,7 +7,7 @@ import type { QueuedChange } from './queue';
  * wait on the device, be shown before the server has it, and be sent later.
  */
 export interface Op {
-  kind: 'group' | 'member' | 'role' | 'reminders' | 'category' | 'friend' | 'comment' | 'note' | 'recurring' | 'receipt' | 'profile' | 'memory' | 'read';
+  kind: 'group' | 'member' | 'role' | 'reminders' | 'category' | 'friend' | 'comment' | 'note' | 'recurring' | 'receipt' | 'photo' | 'profile' | 'memory' | 'read';
   act: 'save' | 'delete' | 'restore' | 'leave' | 'link';
   /** What it changes. */
   id: string;
@@ -71,6 +71,8 @@ export function callOf(op: Op): Call {
     case 'receipt.save': return { method: 'PUT', path: `/v1/attachments/${id}?groupId=${g}&expenseId=${String(op.body.expenseId)}` };
     case 'receipt.link': return { method: 'POST', path: `/v1/expenses/${id}/attachments`, body: op.body };
     case 'receipt.delete': return { method: 'DELETE', path: `/v1/attachments/${id}` };
+    case 'photo.save': return { method: 'PUT', path: `/v1/attachments/${id}?groupId=${g}&use=group` };
+    case 'photo.delete': return { method: 'DELETE', path: `/v1/attachments/${id}` };
     case 'profile.save': return { method: 'PUT', path: '/v1/me', body: op.body };
     case 'memory.save': return { method: 'PUT', path: '/v1/me/category-memory', body: op.body };
     case 'read.save': return { method: 'POST', path: '/v1/notifications/read', body: op.body };
@@ -104,7 +106,7 @@ const blankMember = (id: string, groupId: string, name: string): Member => ({
   id, groupId, userId: null, friendId: null, name, email: null, phone: null, upiId: null, defaultWeight: 1000, role: 'write', active: true, remindersEnabled: true, version: 0,
 });
 const blankGroup = (id: string, at: string, me: Me, myMemberId: string): GroupWire => ({
-  id, name: '', type: 'other', currency: 'INR', color: '#4F46E5', simplifyDebts: false, hidden: false, defaultSplit: null, archivedAt: null, createdBy: me?.userId ?? null, createdAt: at, updatedAt: at, version: 0,
+  id, name: '', type: 'other', currency: 'INR', color: '#4F46E5', photoId: null, simplifyDebts: false, hidden: false, defaultSplit: null, archivedAt: null, createdBy: me?.userId ?? null, createdAt: at, updatedAt: at, version: 0,
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', publicLink: false, joinCode: null, joinRequests: 0, expenseCount: 0, categories: [], myMemberId, myRole: 'owner',
   members: [{ ...blankMember(myMemberId, id, me?.name ?? ''), userId: me?.userId ?? null, role: 'owner' }], balances: [], debts: [], lastExpenseOn: null,
 });
@@ -143,6 +145,7 @@ export function applyOp(o: OverviewWire, op: Op, at: string, me: Me): OverviewWi
       });
     }
     case 'role': return people((m) => ({ ...m, role: op.body.role as Member['role'] }));
+    case 'photo': return inGroup(op.groupId, (g) => ({ ...g, photoId: op.act === 'save' ? op.id : g.photoId === op.id ? null : g.photoId ?? null }));
     case 'reminders': return inGroup(op.groupId, (g) => ({ ...g, members: g.members.map((m) => (m.id === g.myMemberId ? { ...m, remindersEnabled: !!op.body.enabled } : m)) }));
     case 'category': return inGroup(op.groupId, (g) => {
       if (op.act === 'delete') return { ...g, categories: g.categories.filter((c) => c.id !== op.id) };

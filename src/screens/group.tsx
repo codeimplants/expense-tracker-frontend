@@ -1,7 +1,7 @@
 import type { Group } from '@app/contract';
 import { myBalances, useExpenses, useGroup, useRecurring } from '@app/data';
 import { Redirect, useLocalSearchParams, useRouter } from '@app/nav';
-import { Avatar, Banner, Button, Empty, IconButton, IconTile, List, ListRow, Row, Segments, Sheet, tabular, Text, useColors, useWide, Panel, SideColumn } from '@app/ui';
+import { Avatar, Banner, Button, Empty, IconButton, List, ListRow, Row, Segments, Sheet, tabular, Text, useColors, useWide, Panel, SideColumn } from '@app/ui';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { t } from '@/i18n';
@@ -16,9 +16,9 @@ import { Gate, Page } from '@/components/page';
 import { PaymentSheet } from '@/components/payment-sheet';
 import { openSettings, settingRow } from '@/components/settings-sheet';
 import { Section } from '@/components/rows-people';
-import { groupIcon } from '@/components/sidebar';
 import { useNewExpense } from '@/components/tab-bar';
 import { activeMembers, abs, canWrite, money, nameIn, plural } from '@/components/words';
+import { GroupPicture } from '@/components/group-picture';
 
 type Tab = 'expenses' | 'balances' | 'totals' | 'notes';
 const NONE: never[] = [];
@@ -68,7 +68,7 @@ function Head({ g, empty }: { g: Group; empty: boolean }) {
   const button = { minHeight: 50, paddingHorizontal: 32, marginTop: 10 };
   return (
     <View testID="group-balance" style={{ alignItems: 'center', gap: 4 }}>
-      <IconTile icon={groupIcon[g.type]} color={g.color} size={64} />
+      <GroupPicture g={g} size={64} />
       <Text variant="display" center numberOfLines={2} style={{ marginTop: 6 }}>{g.name}</Text>
       {empty ? <Text center style={{ maxWidth: 300 }}>{t('No expenses yet. Add the first one, and we’ll keep count.')}</Text>
         : mine.length ? mine.map(line) : <Text center>{g.debts.length ? t('You’re settled up here') : t('Everyone is settled up')}</Text>}
@@ -103,10 +103,12 @@ function Menu({ g, open, onClose }: { g: Group; open: boolean; onClose: () => vo
   const write = canWrite(g);
   const archive = useArchive(g);
   return (
-    <Sheet open={open} onClose={onClose} title={g.name} picture={<IconTile icon={groupIcon[g.type]} color={g.color} size={42} />}>
+    <Sheet open={open} onClose={onClose} title={g.name} picture={<GroupPicture g={g} size={42} />}>
+      {write ? <List>{[settingRow('edit', t('Edit group'), t('Name, photo, type and colour'), go(`/group/${g.id}/edit`))]}</List> : null}
       <List>
         {settingRow('people-two', t('Members'), plural(activeMembers(g).length, 'person', 'people'), go(`/group/${g.id}/members`))}
-        {settingRow('settings', t('Settings'), t('Name, currency, how debts work'), go(`/group/${g.id}/settings`))}
+        {settingRow('settings', t('Settings'), t('Currency, categories, how debts work'), go(`/group/${g.id}/settings`))}
+        {write ? settingRow('upload', t('Bring in old expenses'), t('Read a file that Splitwise exported'), go(`/group/${g.id}/import`)) : null}
         {settingRow('download', t('Export'), t('Excel or CSV file'), then(save))}
         {write ? settingRow('archive', g.archivedAt ? t('Take out of the archive') : t('Archive'), g.archivedAt ? t('Show it with your other groups again') : t('Hide it for everyone, keep everything'), then(archive)) : null}
         {g.lastExpenseOn ? null : settingRow('comment', t('Notes'), t('Things everyone should know'), then(() => router.setParams({ tab: 'notes' })))}
@@ -152,7 +154,7 @@ export default function GroupPage() {
   );
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
-      <Page tab back="/groups" {...(wide ? { title: g?.name ?? t('Group') } : { fade: 420 })} scroll={tab !== 'expenses'} picture={wide && g ? <IconTile icon={groupIcon[g.type]} color={g.color} size={52} /> : undefined}
+      <Page tab back="/groups" {...(wide ? { title: g?.name ?? t('Group') } : { fade: 420 })} scroll={tab !== 'expenses'} picture={wide && g ? <GroupPicture g={g} size={52} /> : undefined}
         actions={g ? <>{wide ? <><Button kind="neutral" small icon="add-person" label={t('Members')} onPress={people} />{canWrite(g) && g.debts.length ? <Button small label={t('Settle up')} onPress={() => router.push(`/group/${id}/settle`)} /> : null}</> : <IconButton name="add-person" label={t('Members')} onPress={people} />}<IconButton name="more" label={t('Group menu')} onPress={() => setMenu(true)} /></> : null}>
         <Gate of={group}>
           {(g) => tab === 'expenses' ? (

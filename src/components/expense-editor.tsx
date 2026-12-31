@@ -18,10 +18,10 @@ import { PaymentEditor } from './payment-editor';
 import { Receipts, usePhoto } from './receipts';
 import { SplitSheet, PayerSheet } from './split-sheet';
 import { settingRow } from './settings-sheet';
-import { groupIcon } from './sidebar';
 import { TargetSheet, type Target } from './target-sheet';
 import { abs, activeMembers, canWrite, defaultRepeat, groupTitle, keptWords, myEffect, nameIn, orKept, plural, rateSource, repeatText } from './words';
 import { Face } from '@/components/face';
+import { GroupPicture } from './group-picture';
 
 const UNIT_NAMES: Record<Frequency, string> = { daily: 'Days', weekly: 'Weeks', monthly: 'Months', yearly: 'Years' };
 export type EditorMode = { kind: 'new' } | { kind: 'edit'; expense: Expense } | { kind: 'rule'; rule: { id: string; version: number; active: boolean; timezone: string } } | { kind: 'live'; liveId: string };
@@ -198,7 +198,7 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
   const withWhom = (
     <>
         <Pressable role="button" aria-label={`${t('With {name}', { name: groupTitle(group) })}${mode.kind === 'new' ? `. ${t('Change')}` : ''}`} disabled={mode.kind !== 'new'} onPress={() => setSheet('with')} style={({ pressed }) => ({ height: 44, maxWidth: 190, paddingLeft: 10, paddingRight: 12, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: pressed ? c.accentSoft : c.surface })}>
-          {group.hidden ? <Face g={group} id={group.members.find((m) => m.id !== group.myMemberId)?.id ?? ''} size={26} /> : <IconTile icon={groupIcon[group.type]} color={group.color} size={26} />}
+          {group.hidden ? <Face g={group} id={group.members.find((m) => m.id !== group.myMemberId)?.id ?? ''} size={26} /> : <GroupPicture g={group} size={26} />}
           <Text variant="label" numberOfLines={1} style={{ flexShrink: 1, fontFamily: 'Figtree_600SemiBold' }}>{groupTitle(group)}</Text>
           {mode.kind === 'new' ? <Icon name="down" size={17} /> : null}
         </Pressable>

@@ -9,12 +9,12 @@ import type { PickedImage } from '@app/data';
 import { t } from '@/i18n';
 
 /** Asks where the photo comes from on phones. Browsers show their own file picker. */
-export function usePhoto() {
+export function usePhoto(title?: string, side?: number) {
   const { choose } = useOverlays();
   return async (): Promise<PickedImage | null> => {
-    if (isWeb) return pickPhoto('library');
-    const from = await choose({ title: t('Add a receipt'), options: [{ key: 'camera', label: t('Take a photo'), kind: 'primary' }, { key: 'library', label: t('Choose a saved photo') }] });
-    return from ? pickPhoto(from as 'camera' | 'library') : null;
+    if (isWeb) return pickPhoto('library', side);
+    const from = await choose({ title: title ?? t('Add a receipt'), options: [{ key: 'camera', label: t('Take a photo'), kind: 'primary' }, { key: 'library', label: t('Choose a saved photo') }] });
+    return from ? pickPhoto(from as 'camera' | 'library', side) : null;
   };
 }
 /** The address of a receipt carries the session, so it is asked for when the photo is shown. */

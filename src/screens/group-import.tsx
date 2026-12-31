@@ -17,7 +17,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export default function Import() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const group = useGroup(id);
-  return <Page back={`/group/${id}/settings`} kicker={group.data?.name} title={t('Import from Splitwise')}><Gate of={group}>{(g) => (canWrite(g) ? <Choose g={g} /> : <Text tone="textMuted">{t('You can only view this group.')}</Text>)}</Gate></Page>;
+  return <Page back={`/group/${id}`} kicker={group.data?.name} title={t('Import from Splitwise')}><Gate of={group}>{(g) => (canWrite(g) ? <Choose g={g} /> : <Text tone="textMuted">{t('You can only view this group.')}</Text>)}</Gate></Page>;
 }
 function Choose({ g }: { g: Group }) {
   const [busy, run] = useAction();

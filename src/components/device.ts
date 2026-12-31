@@ -7,13 +7,13 @@ import { t } from '@/i18n';
 export const isWeb = Platform.OS === 'web';
 const TOO_LARGE = 'That photo is larger than 8 MB. Choose a smaller one.';
 
-export async function pickPhoto(from: 'camera' | 'library'): Promise<PickedImage | null> {
+export async function pickPhoto(from: 'camera' | 'library', side = 2200): Promise<PickedImage | null> {
   // Loaded only when somebody adds a photo.
   const { launchCamera, launchImageLibrary } = await import('react-native-image-picker');
   const denied = new Error(t('{APP_NAME} can’t use the camera. Allow it in your phone’s settings, or choose a saved photo.', { APP_NAME }));
   if (from === 'camera' && Platform.OS === 'android' && (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA)) !== PermissionsAndroid.RESULTS.GRANTED) throw denied;
   // Making it smaller also turns the phone's own photo format into JPEG.
-  const options = { mediaType: 'photo', quality: 0.7, maxWidth: 2200, maxHeight: 2200, conversionQuality: 0.7, assetRepresentationMode: 'compatible' } as const;
+  const options = { mediaType: 'photo', quality: 0.7, maxWidth: side, maxHeight: side, conversionQuality: 0.7, assetRepresentationMode: 'compatible' } as const;
   const r = await (from === 'camera' ? launchCamera({ ...options, saveToPhotos: false }) : launchImageLibrary({ ...options, selectionLimit: 1 }));
   if (r.errorCode === 'permission') throw denied;
   if (r.errorCode) throw new Error(from === 'camera' ? t('The camera did not open. Choose a saved photo instead.') : t('Your photos did not open. Try again.'));

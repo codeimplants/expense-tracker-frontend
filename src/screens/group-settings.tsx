@@ -1,16 +1,13 @@
 import { LIMITS, SPLIT_NAMES, type Group } from '@app/contract';
 import { cloneGroup, deleteGroup, groupInput, leaveGroup, makePublicLink, messageOf, myBalances, restoreGroup, savedPublicLink, saveGroup, setReminders, stopPublicLink, useGroup, useRecurring } from '@app/data';
-import { Button, Icon, IconTile, List, ListRow, Stack, Switch, useColors, useOverlays } from '@app/ui';
+import { Button, List, Stack, Switch, useOverlays } from '@app/ui';
 import { useLocalSearchParams, useRouter } from '@app/nav';
-import { useArchive } from '@/components/archive';
-import { useExport } from '@/components/export';
 import { settingRow } from '@/components/settings-sheet';
-import { groupIcon } from '@/components/sidebar';
 import { useStale } from '@/components/conflict';
 import { Gate, Page, useAction, useFresh, useSaveCheck } from '@/components/page';
 import { Section } from '@/components/rows-people';
 import { share } from '@/components/device';
-import { activeMembers, canWrite, mySentence, nameIn, orKept, plural } from '@/components/words';
+import { canWrite, mySentence, nameIn, orKept, plural } from '@/components/words';
 import { View } from 'react-native';
 import { t } from '@/i18n';
 
@@ -21,7 +18,6 @@ export default function GroupSettings() {
   return <Page back={`/group/${id}`} title={t('Group settings')}><Gate of={group}>{(g) => <Settings g={g} fresh={fresh} />}</Gate></Page>;
 }
 function Settings({ g, fresh }: { g: Group; fresh: boolean }) {
-  const c = useColors();
   const router = useRouter();
   const { choose, confirm, toast } = useOverlays();
   const rules = useRecurring(g.id).data;
@@ -29,7 +25,6 @@ function Settings({ g, fresh }: { g: Group; fresh: boolean }) {
   const sure = useSaveCheck();
   const [busy, run] = useAction();
   const write = canWrite(g);
-  const archive = useArchive(g);
   const change = (patch: Parameters<typeof groupInput>[1], text: string) => void run(async () => {
     if ((await saveOver('this group', g.version, (baseVersion) => saveGroup(g.id, groupInput(g, { ...patch, baseVersion: baseVersion! })))) === 'saved') toast(orKept(t(text)));
   });
@@ -46,7 +41,6 @@ function Settings({ g, fresh }: { g: Group; fresh: boolean }) {
     await run(async () => { await leaveGroup(g.id); router.dismissTo('/'); toast(orKept(t('You left {name}.', { name: g.name }))); });
   };
   const me = g.members.find((m) => m.id === g.myMemberId);
-  const [saving, save] = useExport({ groupId: g.id });
   const publicLink = async () => {
     const send = async (url: string) => { if ((await share(url)) === 'copied') toast(t('Link copied.')); };
     if (!g.publicLink) {
@@ -80,8 +74,6 @@ function Settings({ g, fresh }: { g: Group; fresh: boolean }) {
   const row = (label: string, help: string, value: boolean, onChange: (v: boolean) => void) => <View key={label} style={{ paddingHorizontal: 16, paddingVertical: 11 }}><Switch label={label} help={help} value={value} disabled={busy} onChange={onChange} /></View>;
   return (
     <Stack gap={14}>
-      <List>{[<ListRow key="group" left={<IconTile icon={groupIcon[g.type]} color={g.color} size={48} />} title={g.name} subtitle={`${t({ trip: 'Trip', home: 'Home', couple: 'Couple', event: 'Event', other: 'Other' }[g.type])} · ${g.currency}`} {...(write ? { right: <Icon name="edit" size={20} color={c.textMuted} />, label: t('Edit {name}', { name: g.name }), onPress: go('edit') } : {})} />]}</List>
-      <List>{[settingRow('people-two', t('Members'), plural(activeMembers(g).length, 'person', 'people'), go('members'))]}</List>
       {write ? (
         <>
           <Section title={t('How it works')} />
@@ -98,11 +90,8 @@ function Settings({ g, fresh }: { g: Group; fresh: boolean }) {
       {me ? <List>{[row(t('Reminders'), t('Others in this group can send you a reminder about what you owe.'), me.remindersEnabled, (on) => void ask(on ? t('Turn reminders on?') : t('Turn reminders off?'), on ? t('Others in this group can remind you about what you owe.') : t('Others in this group can’t remind you any more.'), on ? t('Turn on') : t('Turn off'), () => void run(async () => { await setReminders(g.id, on); toast(orKept(on ? t('You can be reminded in this group.') : t('You won’t get reminders from this group.'))); })))]}</List> : null}
       <Section title={t('More')} />
       <List>
-        {settingRow('download', t('Export'), saving ? t('Making the file…') : t('Excel or CSV file with every expense and share'), save)}
-        {write ? settingRow('upload', t('Bring in old expenses'), t('Read a file that Splitwise exported'), go('import')) : null}
         {g.myRole === 'owner' ? settingRow('globe', t('Public link'), g.publicLink ? t('On. Anyone with the link can read this group') : t('Off. Lets people read this group without an account'), () => void publicLink()) : null}
         {settingRow('copy', t('Copy this group'), t('Same people, no expenses'), () => void copyGroup())}
-        {write ? settingRow('archive', g.archivedAt ? t('Take out of the archive') : t('Archive'), g.archivedAt ? t('Show it with your other groups again') : t('Hide it for everyone, keep everything'), archive) : null}
         {settingRow('sign-out', t('Leave group'), myBalances(g).length ? t('Settle up first') : '', () => { if (!busy && fresh) void leave(); })}
       </List>
       {g.myRole === 'owner' ? <Button kind="danger" icon="trash" label={t('Delete group')} busy={busy} onPress={() => void remove()} /> : null}

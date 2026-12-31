@@ -104,6 +104,7 @@ export function activityWords(a: Activity, myUserId: string, group?: Group): Act
     case 'category': return say({ created: '{who} added the category “{name}”', deleted: '{who} deleted the category “{name}”', other: '{who} changed the category “{name}”' }, 'tag');
     case 'comment': return say({ commented: '{who} commented on “{what}”', other: '{who} deleted a comment' }, 'comment', text(now, 'body'));
     case 'receipt': return say({ created: '{who} added a receipt', other: '{who} removed a receipt' }, 'image');
+    case 'photo': return say({ created: '{who} added a group photo', updated: '{who} changed the group photo', other: '{who} removed the group photo' }, 'image');
     case 'note': return say({ created: '{who} added the note “{title}”', deleted: '{who} deleted the note “{title}”', other: '{who} edited the note “{title}”' }, 'note');
     case 'recurring': {
       if (!now) return say({ other: 'A repeating expense was paused' }, 'repeat', t('Open repeating expenses to see why.'));

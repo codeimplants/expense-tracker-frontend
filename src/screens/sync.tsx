@@ -17,7 +17,7 @@ const OPS: Record<string, string> = {
   'category.new': 'Add the category “{name}”', 'category.save': 'Change the category “{name}”', 'category.delete': 'Delete the category “{name}”', 'friend.new': 'Add {name} as a friend', 'friend.save': 'Change the details of {name}',
   'comment.new': 'Add a comment', 'comment.save': 'Add a comment', 'comment.delete': 'Delete a comment', 'note.new': 'Add the note “{name}”', 'note.save': 'Change the note “{name}”', 'note.delete': 'Delete the note “{name}”',
   'recurring.new': 'Set up the repeating expense “{name}”', 'recurring.save': 'Change the repeating expense “{name}”', 'recurring.delete': 'Stop the repeating expense “{name}”',
-  'receipt.new': 'Add a receipt', 'receipt.save': 'Add a receipt', 'receipt.link': 'Add a receipt', 'receipt.delete': 'Remove a receipt', 'profile.save': 'Change your profile',
+  'receipt.new': 'Add a receipt', 'receipt.save': 'Add a receipt', 'receipt.link': 'Add a receipt', 'receipt.delete': 'Remove a receipt', 'photo.new': 'Change the photo of “{name}”', 'photo.delete': 'Remove the photo of “{name}”', 'profile.save': 'Change your profile',
 };
 const opWords = (op: Op) => t(OPS[`${op.kind}.${op.isNew && op.act === 'save' ? 'new' : op.act}`] ?? 'Change “{name}”', { name: op.name });
 function words(c: QueuedChange, groups: readonly Group[]) {

@@ -1,12 +1,12 @@
 import { myBalances, useOverview, type CurrencyAmount, type Person } from '@app/data';
-import { Avatar, IconButton, IconTile, List, ListRow, Row, Sheet, tabular, Text, useColors } from '@app/ui';
+import { Avatar, IconButton, List, ListRow, Row, Sheet, tabular, Text, useColors } from '@app/ui';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { t } from '@/i18n';
 import { useRouter } from '@app/nav';
 import { Owed } from './rows';
-import { groupIcon } from './sidebar';
 import { above, abs, amounts, below, groupTitle, money, plural } from './words';
+import { GroupPicture } from './group-picture';
 
 /** One side of the balance, and who it is with. */
 function Side({ title, list, people, up }: { title: string; list: readonly CurrencyAmount[]; people: readonly Person[]; up: boolean }) {
@@ -75,7 +75,7 @@ function Why({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} title={t('How this is worked out')}>
       <Text tone="textMuted">{t('Your balance in every group, and with each friend, added up. Each currency is kept separate, because rates change every day.')}</Text>
-      <List>{groups.map((g) => <ListRow key={g.id} left={<IconTile icon={g.hidden ? 'person' : groupIcon[g.type]} color={g.color} />} title={groupTitle(g)} right={<Owed balances={myBalances(g)} plus={t('you get back')} minus={t('you owe')} />} onPress={() => { onClose(); router.push(`/group/${g.id}`); }} />)}</List>
+      <List>{groups.map((g) => <ListRow key={g.id} left={<GroupPicture g={g} />} title={groupTitle(g)} right={<Owed balances={myBalances(g)} plus={t('you get back')} minus={t('you owe')} />} onPress={() => { onClose(); router.push(`/group/${g.id}`); }} />)}</List>
     </Sheet>
   );
 }

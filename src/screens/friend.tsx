@@ -1,5 +1,5 @@
 import { connectFriend, useExpenses, useGroup, usePerson, type Person } from '@app/data';
-import { Avatar, Banner, Button, Empty, IconButton, IconTile, List, ListRow, Row, Sheet, tabular, Text, useColors, useOverlays, useWide, Panel, SideColumn, PLUS } from '@app/ui';
+import { Avatar, Banner, Button, Empty, IconButton, List, ListRow, Row, Sheet, tabular, Text, useColors, useOverlays, useWide, Panel, SideColumn, PLUS } from '@app/ui';
 import { Redirect, useLocalSearchParams, useRouter } from '@app/nav';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -11,8 +11,8 @@ import { Gate, Page, useAction } from '@/components/page';
 import { Owed } from '@/components/rows';
 import { Section } from '@/components/rows-people';
 import { settingRow } from '@/components/settings-sheet';
-import { groupIcon } from '@/components/sidebar';
 import { above, abs, money, plural } from '@/components/words';
+import { GroupPicture } from '@/components/group-picture';
 
 const NONE: never[] = [];
 function Header({ p }: { p: Person }) {
@@ -51,7 +51,7 @@ function Header({ p }: { p: Person }) {
         ) : null}
       </Panel>
       {unlinked.length ? <Banner icon="link" action={{ label: t('Connect'), onPress: connect }}>{t('{name} has joined. Let them see the places you share too?', { name: p.name })}</Banner> : null}
-      {shared.length ? <><Section title={t('Groups you share')} /><List>{shared.map((x) => <ListRow key={x.group.id} chevron={!x.balances.length} left={<IconTile icon={groupIcon[x.group.type]} color={x.group.color} />} title={x.group.name} {...(x.balances.length ? { right: <Owed balances={x.balances} plus={t('owes you')} minus={t('you owe')} /> } : { subtitle: t('Nothing between you two') })} onPress={() => router.push(`/group/${x.group.id}`)} />)}</List></> : null}
+      {shared.length ? <><Section title={t('Groups you share')} /><List>{shared.map((x) => <ListRow key={x.group.id} chevron={!x.balances.length} left={<GroupPicture g={x.group} />} title={x.group.name} {...(x.balances.length ? { right: <Owed balances={x.balances} plus={t('owes you')} minus={t('you owe')} /> } : { subtitle: t('Nothing between you two') })} onPress={() => router.push(`/group/${x.group.id}`)} />)}</List></> : null}
       {direct ? <Section title={t('Just you two')} /> : null}
     </View>
   );

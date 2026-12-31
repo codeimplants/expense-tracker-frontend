@@ -3,7 +3,6 @@ import type { PickedImage } from '@app/data';
 import { t } from '@/i18n';
 
 export const isWeb = true;
-const SIDE = 2200;
 
 const pick = (accept: string) => new Promise<File | null>((resolve) => {
   const input = document.createElement('input');
@@ -14,10 +13,10 @@ const pick = (accept: string) => new Promise<File | null>((resolve) => {
   input.click();
 });
 /** Photos are made smaller before they are sent, which also turns other formats into JPEG. */
-async function smaller(file: File): Promise<Blob> {
+async function smaller(file: File, side: number): Promise<Blob> {
   const picture = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
   if (!picture) return file;
-  const scale = Math.min(1, SIDE / Math.max(picture.width, picture.height));
+  const scale = Math.min(1, side / Math.max(picture.width, picture.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(picture.width * scale);
   canvas.height = Math.round(picture.height * scale);
@@ -29,10 +28,10 @@ async function smaller(file: File): Promise<Blob> {
   const jpeg = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.8));
   return jpeg && (jpeg.size < file.size || !/^image\/(jpeg|png|webp)$/.test(file.type)) ? jpeg : file;
 }
-export async function pickPhoto(_from: 'camera' | 'library'): Promise<PickedImage | null> {
+export async function pickPhoto(_from: 'camera' | 'library', side = 2200): Promise<PickedImage | null> {
   const file = await pick('image/*');
   if (!file) return null;
-  const image = await smaller(file);
+  const image = await smaller(file, side);
   if (image.size > LIMITS.attachmentBytes) throw new Error(t('That photo is larger than 8 MB. Choose a smaller one.'));
   return { uri: URL.createObjectURL(image), mime: image.type || 'image/jpeg' };
 }
