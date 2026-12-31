@@ -5,7 +5,8 @@ import { Button, Field, PickSheet, SelectButton, Text, useOverlays } from '@app/
 import { useMemo, useState } from 'react';
 import { Page, useAction, useBack, useSaveCheck, useUnsavedGuard } from '@/components/page';
 import { CurrencySheet } from '@/components/pickers';
-import { t } from '@/i18n';
+import { orKept } from '@/components/words';
+import { currencyName, t } from '@/i18n';
 
 /** The phone's list of zones. Phones without one offer the current zone and the most used ones. */
 function zoneNames(now: string): string[] {
@@ -36,7 +37,7 @@ export default function EditProfile() {
     if (!(await sure(form.name === profile!.name ? undefined : t('Your name changes in every group you’re in.')))) return;
     void run(async () => {
       await saveProfile({ name: form.name, timezone: form.timezone, defaultCurrency: form.currency, locale: profile!.locale, upiId: upi || null });
-      toast(t('Profile saved.'));
+      toast(orKept(t('Profile saved.')));
       leave(back);
     });
   };
@@ -45,7 +46,7 @@ export default function EditProfile() {
     <Page back="/account" title={t('Edit profile')} footer={<Button label={t('Save')} busy={busy} disabled={!dirty} onPress={save} />}>
       <Field label={t('Your name')} value={form.name} onChangeText={(name) => setForm({ ...form, name })} error={tried ? nameError : null} help={t('Changing it updates your name in every group.')} />
       <Field label={t('UPI ID (optional)')} value={form.upiId} onChangeText={(upiId) => setForm({ ...form, upiId })} autoCapitalize="none" autoCorrect={false} error={tried ? upiError : null} help={t('People in your groups can use it to pay you in INR.')} />
-      <SelectButton label={t('Your usual currency')} value={`${c.name} (${c.symbol})`} onPress={() => setPicking(true)} />
+      <SelectButton label={t('Your usual currency')} value={`${currencyName(c)} (${c.symbol})`} onPress={() => setPicking(true)} />
       <SelectButton label={t('Time zone')} value={form.timezone.replace(/_/g, ' ')} onPress={() => setZones(true)} />
       <Text variant="small" tone="textMuted">{t('New groups start in this time zone. It decides when “today” begins for repeating and future expenses.')}</Text>
       <PickSheet open={zones} onClose={() => setZones(false)} title={t('Time zone')} value={form.timezone} options={zoneList.map((z) => ({ key: z, label: z.replace(/_/g, ' ') }))} onPick={(timezone) => setForm({ ...form, timezone })} />

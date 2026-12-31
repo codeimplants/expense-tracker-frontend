@@ -10,7 +10,7 @@ export default function CrashScreen({ error, onReset }: { error: Error; onReset:
   const support = queryClient.getQueryData<ServerConfig>(['config'])?.platform?.support;
   return (
     <ErrorBoundaryScreen
-      title={t('Something went wrong')} description="The app ran into a problem. Your saved changes are safe." resetButtonText="Try again" showTips={false}
+      title={t('Something went wrong')} description={t('The app ran into a problem. Your saved changes are safe.')} resetButtonText={t('Try again')} showTips={false}
       error={error} errorContext={{ errorMessage: error.message, appVersion: appInfo.version, platform: appInfo.platform }} onReset={onReset} support={support ? contactFor(support) : undefined}
       resetButtonStyle={{ backgroundColor: '#7A2E77' }}
     />

@@ -5,6 +5,8 @@ export interface Colors {
   /** The fill of main buttons, with `onBrand` on top. */
   brand: string;
   onBrand: string;
+  /** The round button in the tab bar, from its top left to its bottom right, with `onBrand` on top. */
+  glow: readonly [string, string];
   bg: string;
   /** Cards, inputs and the tab bar. */
   surface: string;
@@ -42,7 +44,7 @@ export interface Colors {
 export const THEMES = ['sunset', 'ocean', 'violet', 'midnight', 'graphite'] as const;
 export type ThemeName = (typeof THEMES)[number];
 type Mode = 'light' | 'dark';
-type Own = 'accent' | 'brand' | 'bg' | 'surface' | 'border' | 'text' | 'textMuted' | 'accentSoft' | 'outline' | 'subtle' | 'track' | 'skeleton' | 'fade';
+type Own = 'accent' | 'brand' | 'bg' | 'surface' | 'border' | 'text' | 'textMuted' | 'accentSoft' | 'outline' | 'subtle' | 'track' | 'skeleton' | 'fade' | 'glow';
 
 const same: Record<Mode, Omit<Colors, Own | 'edge'>> = {
   light: {
@@ -60,51 +62,51 @@ const own: Record<ThemeName, Record<Mode, Pick<Colors, Own>>> = {
   sunset: {
     light: {
       accent: '#7A2E77', brand: '#7A2E77', bg: '#F6F1FA', surface: '#FFFFFF', border: '#F0E8F3', text: '#2E1F3D', textMuted: '#5C4D67', accentSoft: '#F6E4F4', outline: '#8A7896',
-      subtle: '#F8F1F9', track: '#F3E3F3', skeleton: '#EBDFEE', fade: ['#FFD3B5', '#FFC7CF', '#EBD9F6', '#F6F1FA'],
+      subtle: '#F8F1F9', track: '#F3E3F3', skeleton: '#EBDFEE', fade: ['#FFD3B5', '#FFC7CF', '#EBD9F6', '#F6F1FA'], glow: ['#DB5A38', '#8E3390'],
     },
     dark: {
       accent: '#F0A8E6', brand: '#9A3F95', bg: '#1B1522', surface: '#2A2233', border: '#3E3349', text: '#F6F0FA', textMuted: '#C2B5CC', accentSoft: '#4A2C4C', outline: '#9D8CA8',
-      subtle: '#352B40', track: '#352B40', skeleton: '#3A2F45', fade: ['#5A2F35', '#4D2A45', '#33233F', '#1B1522'],
+      subtle: '#352B40', track: '#352B40', skeleton: '#3A2F45', fade: ['#5A2F35', '#4D2A45', '#33233F', '#1B1522'], glow: ['#DB5A38', '#8E3390'],
     },
   },
   ocean: {
     light: {
       accent: '#0E5C7A', brand: '#0E5C7A', bg: '#F2F6FA', surface: '#FFFFFF', border: '#E3EBF1', text: '#152B3A', textMuted: '#475B69', accentSoft: '#DCEFF6', outline: '#6F8798',
-      subtle: '#F0F5F9', track: '#DCE7F0', skeleton: '#DAE5ED', fade: ['#B5E6EA', '#BFDDF6', '#DFE4F8', '#F2F6FA'],
+      subtle: '#F0F5F9', track: '#DCE7F0', skeleton: '#DAE5ED', fade: ['#B5E6EA', '#BFDDF6', '#DFE4F8', '#F2F6FA'], glow: ['#1887AC', '#0E5C9A'],
     },
     dark: {
       accent: '#7FCBEA', brand: '#13708F', bg: '#0F1A22', surface: '#1B2A35', border: '#2C3F4D', text: '#EDF5FA', textMuted: '#AEC1CE', accentSoft: '#1C4254', outline: '#7F97A6',
-      subtle: '#243643', track: '#243643', skeleton: '#283C4A', fade: ['#13454E', '#163D55', '#152C3B', '#0F1A22'],
+      subtle: '#243643', track: '#243643', skeleton: '#283C4A', fade: ['#13454E', '#163D55', '#152C3B', '#0F1A22'], glow: ['#1887AC', '#0E5C9A'],
     },
   },
   violet: {
     light: {
       accent: '#4B32A8', brand: '#4B32A8', bg: '#F6F3FB', surface: '#FFFFFF', border: '#EAE5F3', text: '#231A3F', textMuted: '#574E70', accentSoft: '#E9E3FB', outline: '#80759F',
-      subtle: '#F4F1FB', track: '#E8E1F5', skeleton: '#E1DCF0', fade: ['#CFC2FF', '#E3C8FA', '#F6DDEE', '#F6F3FB'],
+      subtle: '#F4F1FB', track: '#E8E1F5', skeleton: '#E1DCF0', fade: ['#CFC2FF', '#E3C8FA', '#F6DDEE', '#F6F3FB'], glow: ['#8A66EE', '#4B32A8'],
     },
     dark: {
       accent: '#BDABFF', brand: '#6647D1', bg: '#17142A', surface: '#241F3D', border: '#38315A', text: '#F2EFFC', textMuted: '#BCB4DA', accentSoft: '#3A2F6B', outline: '#9188B8',
-      subtle: '#2E284C', track: '#2E284C', skeleton: '#332C54', fade: ['#3F2F86', '#42296F', '#2B2147', '#17142A'],
+      subtle: '#2E284C', track: '#2E284C', skeleton: '#332C54', fade: ['#3F2F86', '#42296F', '#2B2147', '#17142A'], glow: ['#8A66EE', '#4B32A8'],
     },
   },
   midnight: {
     light: {
       accent: '#1E2B5E', brand: '#1E2B5E', bg: '#F1F3F9', surface: '#FFFFFF', border: '#E2E6F1', text: '#151C38', textMuted: '#4A5273', accentSoft: '#DFE4F5', outline: '#737C9E',
-      subtle: '#EFF2F9', track: '#DCE1F0', skeleton: '#D8DEED', fade: ['#C0CBF0', '#C9CFF1', '#E0E2F5', '#F1F3F9'],
+      subtle: '#EFF2F9', track: '#DCE1F0', skeleton: '#D8DEED', fade: ['#C0CBF0', '#C9CFF1', '#E0E2F5', '#F1F3F9'], glow: ['#4A78E6', '#1E2B7E'],
     },
     dark: {
       accent: '#A9BBFF', brand: '#3D55B8', bg: '#0B1020', surface: '#161D33', border: '#283253', text: '#EDF0FC', textMuted: '#AAB4D3', accentSoft: '#25325F', outline: '#7F8AB0',
-      subtle: '#1F2844', track: '#1F2844', skeleton: '#242E4E', fade: ['#1B2A66', '#1A2552', '#131A36', '#0B1020'],
+      subtle: '#1F2844', track: '#1F2844', skeleton: '#242E4E', fade: ['#1B2A66', '#1A2552', '#131A36', '#0B1020'], glow: ['#4A78E6', '#1E2B7E'],
     },
   },
   graphite: {
     light: {
       accent: '#2F3136', brand: '#2F3136', bg: '#F4F4F5', surface: '#FFFFFF', border: '#E6E6E9', text: '#1D1E22', textMuted: '#52545C', accentSoft: '#E4E5E9', outline: '#7B7E88',
-      subtle: '#F3F3F5', track: '#E0E1E5', skeleton: '#DCDDE2', fade: ['#CDD0D8', '#D8D6DC', '#E8E6EA', '#F4F4F5'],
+      subtle: '#F3F3F5', track: '#E0E1E5', skeleton: '#DCDDE2', fade: ['#CDD0D8', '#D8D6DC', '#E8E6EA', '#F4F4F5'], glow: ['#787D89', '#2F3136'],
     },
     dark: {
       accent: '#D3D7E0', brand: '#565B68', bg: '#111214', surface: '#1D1F23', border: '#303339', text: '#F3F4F6', textMuted: '#B3B7C0', accentSoft: '#363A43', outline: '#868B97',
-      subtle: '#272A2F', track: '#272A2F', skeleton: '#2D3036', fade: ['#3A3E48', '#2F323A', '#202227', '#111214'],
+      subtle: '#272A2F', track: '#272A2F', skeleton: '#2D3036', fade: ['#3A3E48', '#2F323A', '#202227', '#111214'], glow: ['#787D89', '#2F3136'],
     },
   },
 };
@@ -147,3 +149,5 @@ export const type = {
   tab: { fontFamily: fonts.semibold, fontSize: 10.8, lineHeight: 14.4 },
 } as const;
 export const WIDE = 1000;
+/** The tab bar's round button: its size, the width of the gap around it, and how much of the page they cover. */
+export const PLUS = { size: 56, gap: 9, room: 72 } as const;

@@ -7,9 +7,9 @@ import { copy, share } from '@/components/device';
 import { Gate, Page, useAction } from '@/components/page';
 import { Section } from '@/components/rows-people';
 import { activeMembers, groupTitle, inviteWords } from '@/components/words';
-import { t } from '@/i18n';
+import { locale, t } from '@/i18n';
 
-const day = (stamp: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(new Date(stamp));
+const day = (stamp: string) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long' }).format(new Date(stamp));
 export default Invite;
 function Invite() {
   const { id, member } = useLocalSearchParams<{ id: string; member?: string }>();

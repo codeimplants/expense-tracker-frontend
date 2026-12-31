@@ -7,7 +7,7 @@ import { paidBy } from './words';
 import { t } from '@/i18n';
 
 type Shown = Pick<Expense, 'description' | 'amountMinor' | 'currency' | 'occurredOn' | 'splitType' | 'payers'>;
-const line = (e: Shown, g: Group) => `“${e.description}”, ${formatMoney(e.amountMinor, e.currency)}, paid by ${paidBy(e as Expense, g)}, split ${t(SPLIT_NAMES[e.splitType])}, ${dateText(e.occurredOn)}`;
+const line = (e: Shown, g: Group) => t('“{what}”, {amount}, paid by {who}, split {how}, {date}', { what: e.description, amount: formatMoney(e.amountMinor, e.currency), who: paidBy(e as Expense, g), how: t(SPLIT_NAMES[e.splitType]), date: dateText(e.occurredOn) });
 
 /** Two people changed the same expense. Only the person holding the phone decides which one stays. */
 export function useConflict() {
@@ -36,7 +36,7 @@ export function useStale() {
       } catch (e) {
         const current = e instanceof ApiFailure && e.code === 'stale_version' ? (e.details as { current?: { version?: number } } | null)?.current?.version : undefined;
         if (current === undefined) throw e;
-        const pick = await choose({ title: t('Someone else changed {what} first', { what }), body: t('Choose which version to keep. The other one stays in the activity history.'), options: [{ key: 'mine', label: t('Use my version'), kind: 'primary' }, { key: 'theirs', label: t('Keep theirs') }] });
+        const pick = await choose({ title: t('Someone else changed {what} first', { what: t(what) }), body: t('Choose which version to keep. The other one stays in the activity history.'), options: [{ key: 'mine', label: t('Use my version'), kind: 'primary' }, { key: 'theirs', label: t('Keep theirs') }] });
         if (pick !== 'mine') return 'theirs';
         base = current;
       }

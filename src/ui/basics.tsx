@@ -4,8 +4,9 @@ import {
 import { Icon, isIcon, type IconName } from './icons';
 import { Move } from './move';
 import { useColors, useTheme, InCard, useSoft } from './theme';
+import { numberText, type NumberKind } from './number-text';
 import { fonts, radii, space, TINTS, tintOf, TOUCH, type, type Colors, type Tint } from './tokens';
-import { t } from '@/i18n';
+import { language, t } from '@/i18n';
 
 export type Tone = 'text' | 'textMuted' | 'positive' | 'negative' | 'warning' | 'accent' | 'onBrand';
 export interface TextProps extends RNTextProps {
@@ -13,10 +14,12 @@ export interface TextProps extends RNTextProps {
   tone?: Tone;
   center?: boolean;
 }
+/** Hindi, Marathi and Gujarati have marks above the letters, which a line made for English cuts off. */
+const taller = (variant: keyof typeof type): TextStyle | null => (language() === 'en' || variant === 'huge' || variant === 'amount' ? null : { lineHeight: Math.ceil(type[variant].fontSize * 1.6), letterSpacing: 0 });
 export function Text({ variant = 'body', tone = 'text', center, style, ...rest }: TextProps) {
   const c = useColors();
   const heading = variant === 'display' || variant === 'title' || variant === 'heading';
-  return <RNText {...(heading ? { role: 'heading' as const } : {})} {...rest} style={[type[variant], { color: c[tone] }, center ? { textAlign: 'center' } : null, style]} />;
+  return <RNText {...(heading ? { role: 'heading' as const } : {})} {...rest} style={[type[variant], taller(variant), { color: c[tone] }, center ? { textAlign: 'center' } : null, style]} />;
 }
 /** Amounts line up in columns when every digit has the same width. */
 export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
@@ -110,12 +113,18 @@ export function List({ children }: { children: ReactNode[] }) {
 }
 
 export type InputRef = ComponentRef<typeof TextInput>;
-export function Input({ invalid, bare, line, style, onFocus, onBlur, ref, ...rest }: Omit<TextInputProps, 'ref'> & { invalid?: boolean; bare?: boolean; /** Only a line underneath. */ line?: boolean; ref?: Ref<InputRef> }) {
+/** What the field's keyboard is for. A keyboard on a computer, or a paste, can still bring letters, so they are left out. */
+const kindOf = (p: TextInputProps): NumberKind | null => {
+  const k = p.inputMode ?? p.keyboardType;
+  return k === 'numeric' || k === 'number-pad' ? 'whole' : k === 'decimal' || k === 'decimal-pad' ? 'decimal' : k === 'tel' || k === 'phone-pad' ? 'phone' : null;
+};
+export function Input({ invalid, bare, line, number, style, onFocus, onBlur, onChangeText, ref, ...rest }: Omit<TextInputProps, 'ref'> & { /** For number fields that also take a sign or a small sum. */ number?: NumberKind; invalid?: boolean; bare?: boolean; /** Only a line underneath. */ line?: boolean; ref?: Ref<InputRef> }) {
   const { colors: c, dark } = useTheme();
   const [focused, setFocused] = useState(false);
+  const kind = number ?? kindOf(rest);
   return (
     <TextInput
-      {...(ref ? { ref } : {})} placeholderTextColor={c.textMuted} keyboardAppearance={dark ? 'dark' : 'light'} selectionColor={c.accent} {...rest}
+      {...(ref ? { ref } : {})} placeholderTextColor={c.textMuted} keyboardAppearance={dark ? 'dark' : 'light'} selectionColor={c.accent} {...rest} {...(onChangeText ? { onChangeText: (v: string) => onChangeText(kind ? numberText(v, kind) : v) } : {})}
       onFocus={(e) => { setFocused(true); onFocus?.(e); }} onBlur={(e) => { setFocused(false); onBlur?.(e); }}
       style={[type.body, { color: c.text, minHeight: 54, minWidth: 0, lineHeight: undefined }, bare ? null : line ? {
         borderBottomWidth: 2, borderBottomColor: invalid ? c.negative : focused ? c.accent : c.outline, paddingVertical: space.s,
@@ -165,20 +174,22 @@ export interface Choice<T extends string> {
   key: T;
   label: string;
   icon?: IconName;
+  /** For a chip with a very short word, which would look like an oval. */
+  minWidth?: number;
 }
 export function Chips<T extends string>({ options, value, onChange, label, wrap = true, tight }: { /** A little narrower, for four that belong on one line of a phone. */ tight?: boolean;  options: readonly Choice<T>[]; value: T | null; onChange: (v: T) => void; label: string; wrap?: boolean }) {
   return (
-    <View role="radiogroup" aria-label={label} style={{ flexDirection: 'row', flexWrap: wrap ? 'wrap' : 'nowrap', gap: space.s }}>
-      {options.map((o) => <Chip key={o.key} label={o.label} icon={o.icon} selected={o.key === value} onPress={() => onChange(o.key)} role="radio" {...(tight ? { tight } : {})} />)}
+    <View role="radiogroup" aria-label={label} style={{ flexDirection: 'row', flexWrap: wrap ? 'wrap' : 'nowrap', gap: tight ? 6 : space.s }}>
+      {options.map((o) => <Chip key={o.key} label={o.label} icon={o.icon} selected={o.key === value} onPress={() => onChange(o.key)} role="radio" minWidth={o.minWidth} {...(tight ? { tight } : {})} />)}
     </View>
   );
 }
-export function Chip({ label, icon, selected, onPress, role = 'checkbox', disabled, inCard, tight }: { tight?: boolean;  /** Stands on a card, which has the colour chips usually have. */ inCard?: boolean;  label: string; icon?: IconName | undefined; selected: boolean; onPress: () => void; role?: 'radio' | 'checkbox'; disabled?: boolean }) {
+export function Chip({ label, icon, selected, onPress, role = 'checkbox', disabled, inCard, tight, minWidth }: { tight?: boolean; minWidth?: number | undefined;  /** Stands on a card, which has the colour chips usually have. */ inCard?: boolean;  label: string; icon?: IconName | undefined; selected: boolean; onPress: () => void; role?: 'radio' | 'checkbox'; disabled?: boolean }) {
   const c = useColors();
   return (
     <Pressable
       role={role} aria-checked={selected} aria-label={label} onPress={onPress} disabled={disabled}
-      style={({ pressed }) => ({ minHeight: TOUCH, paddingHorizontal: tight ? 12 : 16, borderRadius: radii.pill, backgroundColor: selected ? c.brand : inCard ? c.subtle : c.surface, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({ minHeight: TOUCH, minWidth, justifyContent: 'center', paddingHorizontal: tight ? 12 : 16, borderRadius: radii.pill, backgroundColor: selected ? c.brand : inCard ? c.subtle : c.surface, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 })}
     >
       {icon ? <Icon name={icon} size={18} color={selected ? c.onBrand : c.text} /> : null}
       <Text variant="label" style={{ fontFamily: fonts.semibold, color: selected ? c.onBrand : c.text }}>{label}</Text>

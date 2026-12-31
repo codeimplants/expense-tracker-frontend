@@ -47,7 +47,7 @@ export default function DeleteAccount() {
           {error ? <ErrorText>{error}</ErrorText> : null}
           <Button kind="danger" icon="trash" label={t('Delete my account')} busy={busy} onPress={() => void go()} />
         </>
-      ) : sent ? <CodeEntry sent={sent} to={profile?.phone ?? 'your phone'} action="Delete my account" onCode={(c) => deleteAccount({ challengeId: sent.challengeId, code: c })} onResend={async () => setSent(await sendDeleteCode())} /> : (
+      ) : sent ? <CodeEntry sent={sent} to={profile?.phone ?? t('your phone')} action={t('Delete my account')} onCode={(c) => deleteAccount({ challengeId: sent.challengeId, code: c })} onResend={async () => setSent(await sendDeleteCode())} /> : (
         <>
           <Text tone="textMuted">{t('To be sure it’s you, we’ll send a code to {x}.', { x: profile?.phone ?? t('your phone') })}</Text>
           {error ? <ErrorText>{error}</ErrorText> : null}

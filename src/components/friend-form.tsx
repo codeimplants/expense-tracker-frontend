@@ -5,6 +5,7 @@ import { useRouter } from '@app/nav';
 import { useState } from 'react';
 import { useStale } from './conflict';
 import { Page, useAction, useBack, useSaveCheck, useUnsavedGuard } from './page';
+import { orKept } from './words';
 import { t } from '@/i18n';
 
 const email = /^\S+@\S+\.\S+$/;
@@ -34,7 +35,7 @@ export function FriendForm({ friend, back }: { friend?: Friend; back: string }) 
     void run(async () => {
       const body = { name: form.name.trim(), email: form.email.trim().toLowerCase() || null, phone: form.phone.trim() || null, upiId: form.upiId.trim() || null };
       await saveOver('this friend', friend?.version ?? null, (baseVersion) => saveFriend(id, { ...body, baseVersion, ...(friend ? {} : { directGroupId, currency: profile?.defaultCurrency ?? 'INR' }) }));
-      toast(friend ? t('Saved.') : t('{name} added.', { name: body.name }));
+      toast(orKept(friend ? t('Saved.') : t('{name} added.', { name: body.name })));
       leave(friend ? goBack : () => router.replace(`/friend/f_${id}`));
     });
   };

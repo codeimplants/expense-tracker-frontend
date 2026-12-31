@@ -3,12 +3,14 @@ import {
   type SaveFriend, type SaveGroup, type SaveLiveSplit, type SaveMember, type SaveNote, type SaveRecurring, type Wire,
 } from '@app/contract';
 import type { z } from 'zod';
-import { cacheExpense, cachedGroups, loadedExpenses, queryClient, queue, refreshGroup } from './client';
+import { cachedGroups, loadedExpenses, queryClient, queue, refreshGroup } from './client';
 import { apiBase, authHeaders, request } from './http';
 import { draftRecord } from './overlay';
+import { perform } from './perform';
 import { platform } from './platform';
 import type { PickedImage } from './platform.types';
 import type { Outcome } from './queue';
+import { currentProfile, refreshProfile } from './session';
 
 /** `failed` with `current` means someone else changed it first: ask which edit to keep. */
 export interface SaveResult {
@@ -64,31 +66,43 @@ export async function recordTransfer(input: TransferInput | TransferInput[]): Pr
 }
 /** Removes everything that was saved together: a settle-up of several balances, or an import. */
 export async function undoBatch(batchId: string): Promise<void> {
+  // Still on this device only: then nothing has to be asked of the server.
+  const here = queue.items.get().filter((c) => !queue.isSending(c.id) && c.saves.some((s) => s.batchId === batchId));
+  if (here.length) {
+    for (const c of here) await queue.discard(c.id);
+    return;
+  }
   const r = await request<{ groupIds: string[] }>('DELETE', `/v1/batches/${batchId}`);
   r.groupIds.forEach((g) => refreshGroup(g));
 }
 export const retryChange = (id: string, overVersion?: number) => queue.retry(id, overVersion);
-export const discardChange = (id: string) => queue.discard(id);
+export async function discardChange(id: string): Promise<void> {
+  const op = queue.items.get().find((c) => c.id === id)?.op;
+  await queue.discard(id);
+  if (op?.kind === 'receipt') await platform.files.remove(op.id).catch(() => {});
+  if (op?.kind === 'profile') await refreshProfile().catch(() => {});
+}
 
-// ---- Things that need a connection ----
-export async function saveGroup(id: string, body: SaveGroup): Promise<Group> {
-  const g = zGroup.parse(await request('PUT', `/v1/groups/${id}`, { body: toWire(body) }));
-  await queryClient.invalidateQueries({ queryKey: ['overview'] });
-  refreshGroup(id);
-  return g;
+// ---- Groups, people and friends. Without a connection these wait on this device, like expenses. ----
+const memberName = (groupId: string, id: string) => cachedGroups().find((g) => g.id === groupId)?.members.find((m) => m.id === id)?.name ?? '';
+export async function saveGroup(id: string, { baseVersion, ...body }: SaveGroup): Promise<void> {
+  const isNew = baseVersion === null;
+  await perform({
+    kind: 'group', id, version: baseVersion, isNew, name: body.name, body: toWire({ ...body, ...(isNew ? { timezone: body.timezone ?? currentProfile()?.timezone } : {}) }),
+    makes: isNew ? [id, body.myMemberId!, ...(body.members ?? []).map((m) => m.id)] : [],
+  });
 }
 export const groupInput = (g: Group, over: Partial<SaveGroup> = {}): SaveGroup => ({
   name: g.name, type: g.type, currency: g.currency, color: g.color as SaveGroup['color'], simplifyDebts: g.simplifyDebts, archived: g.archivedAt !== null, defaultSplit: g.defaultSplit, baseVersion: g.version, ...over,
 });
-export async function saveMember(groupId: string, memberId: string, body: SaveMember): Promise<void> {
-  await request('PUT', `/v1/groups/${groupId}/members/${memberId}`, { body });
-  await queryClient.invalidateQueries({ queryKey: ['overview'] });
+export async function saveMember(groupId: string, memberId: string, { baseVersion, ...body }: SaveMember): Promise<void> {
+  const isNew = baseVersion === null;
+  await perform({ kind: 'member', id: memberId, groupId, version: baseVersion, isNew, name: body.name, body, makes: isNew ? [memberId] : [] });
 }
 export async function leaveGroup(id: string): Promise<void> {
-  await request('POST', `/v1/groups/${id}/leave`, { body: {} });
-  queryClient.removeQueries({ queryKey: ['expenses', id] });
-  refreshGroup();
+  await perform({ kind: 'group', act: 'leave', id, name: groupName(id) });
 }
+// ---- Things that need a connection ----
 export async function convertGroup(id: string, body: { currency: string; rates: Record<string, { rate: string; date: string; source: string }>; baseVersion: number } | { keepSeparate: true; baseVersion: number }): Promise<void> {
   await request('POST', `/v1/groups/${id}/convert`, { body });
   await queryClient.invalidateQueries({ queryKey: ['overview'] });
@@ -96,10 +110,11 @@ export async function convertGroup(id: string, body: { currency: string; rates: 
 }
 export const lookUpRate = (from: string, to: string) => request<{ rate: { rate: string; date: string; source: string } | null }>('GET', `/v1/rates?from=${from}&to=${to}`).then((r) => r.rate);
 
-export async function saveFriend(id: string, body: SaveFriend): Promise<{ directGroupId: string | null }> {
-  const f = await request<{ directGroupId: string | null }>('PUT', `/v1/friends/${id}`, { body });
-  await queryClient.invalidateQueries({ queryKey: ['overview'] });
-  return f;
+export async function saveFriend(id: string, { baseVersion, ...given }: SaveFriend): Promise<void> {
+  const isNew = baseVersion === null;
+  // A new friend comes with a balance between the two of you. Its ids are made here, so an expense can be added at once.
+  const ids = isNew ? { directGroupId: given.directGroupId ?? uuidv7(), myMemberId: uuidv7(), memberId: uuidv7() } : null;
+  await perform({ kind: 'friend', id, groupId: ids?.directGroupId ?? null, version: baseVersion, isNew, name: given.name, body: { ...given, ...ids }, makes: ids ? [id, ...Object.values(ids)] : [] });
 }
 export async function openDirectGroup(memberId: string): Promise<string> {
   const g = await request<{ id: string }>('POST', '/v1/friends/direct', { body: { memberId, groupId: uuidv7() } });
@@ -171,25 +186,26 @@ export async function changeJoinCode(groupId: string, on: boolean): Promise<void
 
 // ---- Comments, notes, notifications ----
 export async function addComment(expenseId: string, body: string, id = uuidv7()): Promise<void> {
-  await request('PUT', `/v1/comments/${id}`, { body: { expenseId, body } });
-  await queryClient.invalidateQueries({ queryKey: ['comments', expenseId] });
+  await perform({ kind: 'comment', id, groupId: cachedExpense(expenseId)?.groupId ?? null, isNew: true, name: body.slice(0, 60), body: { expenseId, body } });
 }
 export async function deleteComment(expenseId: string, id: string): Promise<void> {
-  await request('DELETE', `/v1/comments/${id}`);
-  await queryClient.invalidateQueries({ queryKey: ['comments', expenseId] });
+  await perform({ kind: 'comment', act: 'delete', id, groupId: cachedExpense(expenseId)?.groupId ?? null, body: { expenseId } });
 }
-export async function saveNote(id: string, body: SaveNote): Promise<Note> {
-  const n = await request<Note>('PUT', `/v1/notes/${id}`, { body });
-  await queryClient.invalidateQueries({ queryKey: ['notes', body.groupId] });
-  return n;
+export async function saveNote(id: string, { baseVersion, ...body }: SaveNote): Promise<void> {
+  await perform({ kind: 'note', id, groupId: body.groupId, version: baseVersion, isNew: baseVersion === null, name: body.title, body });
 }
 export async function deleteNote(n: Note): Promise<void> {
-  await request('DELETE', `/v1/notes/${n.id}?version=${n.version}`);
-  await queryClient.invalidateQueries({ queryKey: ['notes', n.groupId] });
+  await perform({ kind: 'note', act: 'delete', id: n.id, groupId: n.groupId, version: n.version, name: n.title });
 }
+interface NotificationPages { pages: { notifications: { id: string; readAt: string | null }[]; unread: number }[] }
 export async function markRead(id: string | null): Promise<void> {
-  await request('POST', '/v1/notifications/read', { body: { id } });
-  await queryClient.invalidateQueries({ queryKey: ['notifications'] });
+  const readAt = new Date().toISOString();
+  await queryClient.cancelQueries({ queryKey: ['notifications'] });
+  queryClient.setQueryData<NotificationPages>(['notifications'], (old) => old && {
+    ...old, pages: old.pages.map((p) => ({ ...p, unread: id ? Math.max(0, p.unread - 1) : 0, notifications: p.notifications.map((n) => (!n.readAt && (!id || n.id === id) ? { ...n, readAt } : n)) })),
+  });
+  const { waiting } = await perform({ kind: 'read', id: id ?? 'all', body: { id } });
+  if (!waiting) await queryClient.invalidateQueries({ queryKey: ['notifications'] });
 }
 
 // ---- Receipts ----
@@ -201,16 +217,33 @@ export async function uploadReceipt(groupId: string, image: PickedImage, expense
   if (expenseId) refreshGroup(groupId);
   return id;
 }
+/** Adds photos that are already on the server to an expense. */
 export async function linkReceipts(expenseId: string, attachmentIds: string[]): Promise<void> {
-  cacheExpense(await request<ExpenseWire>('POST', `/v1/expenses/${expenseId}/attachments`, { body: { attachmentIds } }));
+  await perform({ kind: 'receipt', act: 'link', id: expenseId, groupId: cachedExpense(expenseId)?.groupId ?? null, body: { attachmentIds } });
 }
-export async function deleteReceipt(id: string, groupId: string): Promise<void> {
-  await request('DELETE', `/v1/attachments/${id}`);
-  refreshGroup(groupId);
+/** Keeps a photo on this device, for an expense that is not saved yet or while there is no connection. */
+export async function keepPhoto(image: PickedImage): Promise<string> {
+  const id = uuidv7();
+  await platform.files.keep(id, image);
+  return id;
+}
+/** Sends a photo that is kept on this device, now or later. */
+export async function sendKeptPhoto(id: string, groupId: string, expenseId: string, mime: string): Promise<void> {
+  await perform({ kind: 'receipt', id, groupId, isNew: true, makes: [id], body: { expenseId, mime } });
+}
+export async function addReceipt(groupId: string, expenseId: string, image: PickedImage): Promise<void> {
+  await sendKeptPhoto(await keepPhoto(image), groupId, expenseId, image.mime);
+}
+export async function deleteReceipt(id: string, groupId: string, expenseId?: string): Promise<void> {
+  // Never sent, so there is nothing to delete on the server.
+  if (!expenseId && (await platform.files.get(id, 'image/jpeg'))) return platform.files.remove(id);
+  await perform({ kind: 'receipt', act: 'delete', id, groupId, body: { expenseId: expenseId ?? null } });
 }
 /** Browsers can't send a token with an image address, so there the photo is loaded first and shown from memory. */
 const photos = new Map<string, Promise<string>>();
 export async function receiptSource(id: string, size: 'small' | 'large'): Promise<{ uri: string; headers?: Record<string, string> }> {
+  const kept = await platform.files.get(id, 'image/jpeg').catch(() => null);
+  if (kept) return { uri: kept.uri };
   const uri = `${apiBase()}/v1/attachments/${id}?size=${size}`;
   const headers = await authHeaders();
   if (!platform.isWeb) return { uri, headers };
@@ -229,13 +262,11 @@ export async function receiptSource(id: string, size: 'small' | 'large'): Promis
 }
 
 // ---- Repeating expenses ----
-export async function saveRecurring(id: string, body: SaveRecurring): Promise<void> {
-  await request('PUT', `/v1/recurring/${id}`, { body: toWire(body) });
-  refreshGroup(body.groupId);
+export async function saveRecurring(id: string, { baseVersion, ...body }: SaveRecurring): Promise<void> {
+  await perform({ kind: 'recurring', id, groupId: body.groupId, version: baseVersion, isNew: baseVersion === null, name: body.template.description, body: toWire(body) });
 }
-export async function deleteRecurring(r: { id: string; groupId: string; version: number }): Promise<void> {
-  await request('DELETE', `/v1/recurring/${r.id}?version=${r.version}`);
-  refreshGroup(r.groupId);
+export async function deleteRecurring(r: { id: string; groupId: string; version: number; description?: string }): Promise<void> {
+  await perform({ kind: 'recurring', act: 'delete', id: r.id, groupId: r.groupId, version: r.version, name: r.description ?? '' });
 }
 
 // ---- Live bill split ----
@@ -297,33 +328,27 @@ export async function cloneGroup(id: string, name: string): Promise<Group> {
   return g;
 }
 export async function deleteGroup(id: string): Promise<void> {
-  await request('DELETE', `/v1/groups/${id}`);
-  queryClient.removeQueries({ queryKey: ['expenses', id] });
-  void queryClient.invalidateQueries({ queryKey: ['deleted-groups'] });
-  refreshGroup();
+  await perform({ kind: 'group', act: 'delete', id, name: groupName(id) });
 }
-export async function restoreGroup(id: string): Promise<void> {
-  await request('POST', `/v1/groups/${id}/restore`, { body: {} });
-  void queryClient.invalidateQueries({ queryKey: ['deleted-groups'] });
-  await overviewAgain();
+export async function restoreGroup(id: string, name = ''): Promise<void> {
+  // The deletion never left this device, so taking it back is enough.
+  const here = queue.items.get().find((c) => c.op?.kind === 'group' && c.op.act === 'delete' && c.op.id === id && !queue.isSending(c.id));
+  if (here) return queue.discard(here.id);
+  await perform({ kind: 'group', act: 'restore', id, name });
 }
 export async function setRole(groupId: string, memberId: string, role: Role): Promise<void> {
-  await request('PUT', `/v1/groups/${groupId}/members/${memberId}/role`, { body: { role } });
-  await overviewAgain();
+  await perform({ kind: 'role', id: memberId, groupId, name: memberName(groupId, memberId), body: { role } });
 }
 /** Whether the server reminds you about money you owe in this group. */
 export async function setReminders(groupId: string, enabled: boolean): Promise<void> {
-  await request('PUT', `/v1/groups/${groupId}/reminders`, { body: { enabled } });
-  await overviewAgain();
+  await perform({ kind: 'reminders', id: groupId, groupId, body: { enabled } });
 }
 export async function saveCategory(groupId: string, id: string, body: SaveCategory): Promise<void> {
-  await request('PUT', `/v1/groups/${groupId}/categories/${id}`, { body });
-  await overviewAgain();
+  const isNew = !cachedGroups().find((g) => g.id === groupId)?.categories.some((c) => c.id === id);
+  await perform({ kind: 'category', id, groupId, isNew, name: body.name, body, makes: isNew ? [id] : [] });
 }
 export async function deleteCategory(groupId: string, id: string): Promise<void> {
-  await request('DELETE', `/v1/groups/${groupId}/categories/${id}`);
-  await overviewAgain();
-  refreshGroup(groupId);
+  await perform({ kind: 'category', act: 'delete', id, groupId, name: cachedGroups().find((g) => g.id === groupId)?.categories.find((c) => c.id === id)?.name ?? '' });
 }
 /** Anyone with this link can read the group without an account. Making a new one stops the old one. */
 export async function makePublicLink(groupId: string): Promise<string> {

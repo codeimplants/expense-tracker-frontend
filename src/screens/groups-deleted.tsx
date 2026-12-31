@@ -1,9 +1,9 @@
 import { LIMITS } from '@app/contract';
-import { restoreGroup, useDeletedGroups } from '@app/data';
+import { restoreGroup, useDeletedGroups, wasKept } from '@app/data';
 import { Button, Empty, IconTile, List, ListRow, timeText, useOverlays } from '@app/ui';
 import { useRouter } from '@app/nav';
 import { Gate, Page, useAction } from '@/components/page';
-import { plural } from '@/components/words';
+import { keptWords, plural } from '@/components/words';
 import { t } from '@/i18n';
 
 const daysLeft = (deletedAt: string) => Math.max(1, Math.ceil(LIMITS.restoreDays - (Date.now() - Date.parse(deletedAt)) / 86400_000));
@@ -14,8 +14,9 @@ export default function DeletedGroups() {
   const { toast } = useOverlays();
   const [busy, run] = useAction();
   const restore = (g: { id: string; name: string }) => void run(async () => {
-    await restoreGroup(g.id);
-    toast({ text: t('{name} is back.', { name: g.name }), icon: 'restore', action: { label: t('Open'), onPress: () => router.push(`/group/${g.id}`) } });
+    await restoreGroup(g.id, g.name);
+    const kept = wasKept();
+    toast(kept ? { text: keptWords(), icon: 'offline' } : { text: t('{name} is back.', { name: g.name }), icon: 'restore', action: { label: t('Open'), onPress: () => router.push(`/group/${g.id}`) } });
   });
   return (
     <Page back="/" title={t('Deleted groups')}>

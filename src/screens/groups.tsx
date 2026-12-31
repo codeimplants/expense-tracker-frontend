@@ -36,7 +36,7 @@ export default function Groups() {
           return (
             <>
               {all.length ? <Input value={query} onChangeText={setQuery} placeholder={t('Find a group')} aria-label={t('Find a group')} autoCorrect={false} returnKeyType="search" /> : null}
-              {open.length > 1 ? <Chips tight label={t('Show')} value={show} onChange={setShow} options={[{ key: 'all', label: t('All') }, { key: 'owed', label: t('You get back') }, { key: 'owe', label: t('You owe') }, { key: 'settled', label: t('Settled') }]} /> : null}
+              {open.length > 1 ? <Chips tight label={t('Show')} value={show} onChange={setShow} options={[{ key: 'all', label: t('All'), minWidth: 60 }, { key: 'owed', label: t('You get back') }, { key: 'owe', label: t('You owe') }, { key: 'settled', label: t('Settled') }]} /> : null}
               {open.length || looking ? null : <Empty icon="people-two" title={t('No groups yet')} body={t('Make one for a trip, your home or a night out.')}><Button icon="plus" label={t('Create a group')} onPress={() => router.push('/group/new')} /></Empty>}
               {busy.length ? <GroupList groups={busy} /> : null}
               {settled.length ? <GroupList groups={settled} /> : null}

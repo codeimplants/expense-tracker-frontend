@@ -49,7 +49,7 @@ export function AppLock({ children }: { children: ReactNode }) {
     if (asking.current) return;
     asking.current = true;
     try {
-      if (await unlock(`Unlock ${APP_NAME}`)) setLocked(false);
+      if (await unlock(t('Unlock {APP_NAME}', { APP_NAME }))) setLocked(false);
     } finally {
       asking.current = false;
     }

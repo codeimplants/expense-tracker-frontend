@@ -1,7 +1,7 @@
 import { categoryById, FREQUENCIES, SPLIT_NAMES, uuidv7, type Expense, type Frequency, type Group, type Member } from '@app/contract';
 import { wentWell } from '@app/sdk';
 import {
-  blankItem, changeGroup, discardChange, evaluate, finishLiveSplit, groupInput, linkReceipts, lookUpRate, openDirectGroup, rememberCategory, saveExpense, saveGroup, saveRecurring, startLiveSplit, toDefaultSplit, uploadReceipt,
+  blankItem, changeGroup, discardChange, evaluate, finishLiveSplit, groupInput, isOffline, keepPhoto, linkReceipts, lookUpRate, openDirectGroup, rememberCategory, saveExpense, saveGroup, saveRecurring, sendKeptPhoto, startLiveSplit, toDefaultSplit, uploadReceipt,
   readAmount, TYPED_RATE, useDeviceSetting, useGroups, useOnline, useSession, withAmount, withGuess, type ExpenseForm, type PickedImage, type Repeat,
 } from '@app/data';
 import { formatMoney, getCurrency, hasOperator, toDecimalString } from '@app/money';
@@ -10,6 +10,7 @@ import { useRouter } from '@app/nav';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { t } from '@/i18n';
+import { fromServer } from '@/i18n/server';
 import { useConflict } from './conflict';
 import { Page, useAction, useBack, useSaveCheck, useUnsavedGuard } from './page';
 import { CategorySheet, CurrencySheet } from './pickers';
@@ -19,7 +20,7 @@ import { SplitSheet, PayerSheet } from './split-sheet';
 import { settingRow } from './settings-sheet';
 import { groupIcon } from './sidebar';
 import { TargetSheet, type Target } from './target-sheet';
-import { abs, activeMembers, canWrite, defaultRepeat, groupTitle, myEffect, nameIn, rateSource, repeatText } from './words';
+import { abs, activeMembers, canWrite, defaultRepeat, groupTitle, keptWords, myEffect, nameIn, orKept, plural, rateSource, repeatText } from './words';
 import { Face } from '@/components/face';
 
 const UNIT_NAMES: Record<Frequency, string> = { daily: 'Days', weekly: 'Weeks', monthly: 'Months', yearly: 'Years' };
@@ -50,6 +51,8 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
   const photo = usePhoto();
   const [form, setForm] = useState(initial);
   const [photos, setPhotos] = useState<string[]>([]);
+  /** Photos that are only on this device, with their type. They are sent after the expense. */
+  const kept = useRef(new Map<string, string>());
   const [uploading, setUploading] = useState(false);
   const [tried, setTried] = useState(false);
   const wide = useWide();
@@ -75,7 +78,7 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
   const income = form.kind === 'income';
 
   const payers = Object.keys(form.payers).filter((id) => !form.severalPayers || form.payers[id]?.trim());
-  const payerWords = form.severalPayers && payers.length > 1 ? `${payers.length} people` : nameIn(group, payers[0] ?? '');
+  const payerWords = form.severalPayers && payers.length > 1 ? plural(payers.length, 'person', 'people') : nameIn(group, payers[0] ?? '');
   const some = form.split === 'equal' && form.included.length < activeMembers(group).length;
   const mineNow = result.shares && result.expense ? myEffect({ ...result.expense, rate: result.expense.rate } as unknown as Expense, group) : null;
 
@@ -88,7 +91,8 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
     setShowPhotos(true);
     setUploading(true);
     try {
-      const id = await uploadReceipt(form.groupId, image);
+      const keep = async () => { const own = await keepPhoto(image); kept.current.set(own, image.mime); return own; };
+      const id = online ? await uploadReceipt(form.groupId, image).catch((e: unknown) => { if (!isOffline(e)) throw e; return keep(); }) : await keep();
       setPhotos((p) => [...p, id]);
       return id;
     } finally {
@@ -96,14 +100,14 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
     }
   };
   const live = () => void run(async () => {
-    const items = form.items.flatMap((i) => { const amountMinor = readAmount(i.amount, form.currency); return amountMinor && amountMinor > 0n ? [{ id: uuidv7(), name: i.name.trim() || 'Item', kind: i.kind, amountMinor }] : []; });
+    const items = form.items.flatMap((i) => { const amountMinor = readAmount(i.amount, form.currency); return amountMinor && amountMinor > 0n ? [{ id: uuidv7(), name: i.name.trim() || t('Item'), kind: i.kind, amountMinor }] : []; });
     if (!items.some((i) => i.kind === 'item')) throw new Error(t('Add at least one item with an amount first.'));
     const bill = await startLiveSplit({ groupId: form.groupId, title: form.description.trim() || t('Shared bill'), currency: form.currency, items });
     setSheet(null);
     leave(() => router.replace(`/live/${bill.id}`));
   });
   const useRate = () => void run(async () => {
-    const r = await lookUpRate(form.currency, group.currency);
+    const r = await lookUpRate(form.currency, group.currency).catch((e: unknown) => { if (!isOffline(e)) throw e; return null; });
     set({ rate: r ?? { rate: '', date: form.occurredOn, source: TYPED_RATE } });
     if (!r) toast({ text: t('No rate was found. Type the one you want to use.'), icon: 'alert' });
   });
@@ -130,7 +134,7 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
         await saveRecurring(mode.kind === 'rule' ? mode.rule.id : uuidv7(), {
           groupId, ...repeat, startOn: occurredOn, timezone: mode.kind === 'rule' ? mode.rule.timezone : zone, active: mode.kind === 'rule' ? mode.rule.active : true, template, baseVersion: mode.kind === 'rule' ? mode.rule.version : null,
         });
-        done(mode.kind === 'rule' ? t('Repeating expense changed. Earlier expenses stay as they are.') : t('Set up. It repeats {how}.', { how: repeatText(repeat).toLowerCase() }), null);
+        done(orKept(mode.kind === 'rule' ? t('Repeating expense changed. Earlier expenses stay as they are.') : t('Set up. It repeats {how}.', { how: repeatText(repeat).toLowerCase() })), null);
         return;
       }
       const r = await saveExpense(e);
@@ -143,13 +147,17 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
           state = 'synced';
         } else {
           await discardChange(r.changeId);
-          throw new Error(r.message ?? t('That could not be saved.'));
+          throw new Error(r.message ? fromServer(r.message) : t('That could not be saved.'));
         }
       }
       let photoNote = '';
       if (photos.length) {
-        if (state === 'synced') await linkReceipts(e.id, photos).catch(() => { photoNote = ` ${t('The receipt could not be attached. Add it again from the expense.')}`; });
-        else photoNote = ` ${t('Add the receipt again once it has synced.')}`;
+        const sent = photos.filter((id) => !kept.current.has(id));
+        const attach = async () => {
+          if (sent.length) await linkReceipts(e.id, sent);
+          for (const id of photos) if (kept.current.has(id)) await sendKeptPhoto(id, group.id, e.id, kept.current.get(id)!);
+        };
+        await attach().catch(() => { photoNote = ` ${t('The receipt could not be attached. Add it again from the expense.')}`; });
       }
       if (mode.kind === 'live') await finishLiveSplit(mode.liveId, group.id, e.id).catch(() => {});
       if (form.categoryChosen && form.categoryId && withGuess({ ...form, categoryChosen: false }, memory).categoryId !== form.categoryId) void rememberCategory(e.description, form.categoryId).catch(() => {});
@@ -157,12 +165,12 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
       const mine = myEffect(e as unknown as Expense, group);
       const effect = mine.amountMinor === 0n ? '' : ` ${income ? (mine.amountMinor > 0n ? t('You get') : t('You owe')) : mine.amountMinor > 0n ? t('You get back') : t('You owe')} ${formatMoney(abs(mine.amountMinor), mine.currency)}.`;
       if (isNew && state === 'synced') wentWell();
-      done(state === 'waiting' ? `${t('Saved on this device. Waiting to sync.')}${photoNote}` : `${isNew ? t('Added.') : t('Saved.')}${effect}${photoNote}`, isNew ? e.id : null);
+      done(state === 'waiting' ? `${keptWords()}${photoNote}` : `${isNew ? t('Added.') : t('Saved.')}${effect}${photoNote}`, isNew ? e.id : null);
     });
   };
   const saveDefault = (on: boolean) => void sure(t('It’s for everyone who adds an expense here.'), on ? t('Start new expenses with this split?') : t('Go back to an equal split?'), t('Yes, change it')).then((yes) => { if (yes) void run(async () => {
     await saveGroup(group.id, groupInput(group, { defaultSplit: on ? toDefaultSplit(form) : null }));
-    toast(on ? t('New expenses here will start with this split.') : t('New expenses here will start with an equal split.'));
+    toast(orKept(on ? t('New expenses here will start with this split.') : t('New expenses here will start with an equal split.')));
   }); });
 
   const title = income && mode.kind !== 'rule' ? (mode.kind === 'edit' ? t('Edit income') : t('New income')) : mode.kind === 'edit' ? t('Edit expense') : mode.kind === 'rule' ? t('Edit repeating expense') : mode.kind === 'live' ? t('Review and save') : t('New expense');
@@ -182,8 +190,8 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
   const tools = (
     <Row wrap gap={wide ? 8 : 6} style={{ justifyContent: wide ? 'flex-start' : 'center' }}>
       {tool('calendar', mode.kind === 'rule' ? t('Started {date}', { date: dateText(form.occurredOn) }) : dateText(form.occurredOn), () => setSheet('date'))}
-      {canBill ? tool('camera', t('Bill'), () => void bill(), photos.length > 0, !online || uploading || busy) : null}
-      {mode.kind === 'new' || mode.kind === 'rule' ? tool('repeat', form.repeat ? repeatText(form.repeat) : t('Repeat'), () => setSheet('repeat'), !!form.repeat, !online) : null}
+      {canBill ? tool('camera', t('Bill'), () => void bill(), photos.length > 0, uploading || busy) : null}
+      {mode.kind === 'new' || mode.kind === 'rule' ? tool('repeat', form.repeat ? repeatText(form.repeat) : t('Repeat'), () => setSheet('repeat'), !!form.repeat) : null}
       {tool('dots', t('More'), () => setSheet('more'))}
     </Row>
   );
@@ -218,7 +226,7 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
         <Row gap={4}>
           <Pressable role="button" aria-label={t('Currency: {name}', { name: form.currency })} onPress={() => setSheet('currency')} hitSlop={10} style={({ pressed }) => ({ minWidth: 28, minHeight: 60, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}><Text variant="title" role="none" tone="textMuted" numberOfLines={1} style={{ fontSize: 23.3, lineHeight: 30.6 }}>{symbol}</Text></Pressable>
           <Input
-            ref={amountInput} bare aria-label={t('Amount')} value={form.amount} onChangeText={setAmount} inputMode="decimal"
+            ref={amountInput} bare aria-label={t('Amount')} value={form.amount} onChangeText={setAmount} inputMode="decimal" number="sum"
             placeholder={(form.split === 'itemized' || form.split === 'exact') && result.total !== null ? toDecimalString(result.total, form.currency) : '0'} maxLength={18} style={[{ flex: 1, fontSize: form.amount.length > 11 ? 25.1 : 37.7, fontFamily: 'Figtree_700Bold', height: 66, paddingVertical: 0 }, tabular]}
           />
         </Row>
@@ -242,7 +250,7 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
             {form.rate ? (
               <>
                 <Row style={{ alignItems: 'flex-end' }}>
-                  <View style={{ flex: 1 }}><Field label={t('{currency} for 1 {currency2}', { currency: group.currency, currency2: form.currency })} value={form.rate.rate} onChangeText={(rate) => set({ rate: { rate: rate.replace(',', '.'), date: form.occurredOn, source: TYPED_RATE } })} inputMode="decimal" error={result.problem?.field === 'rate' ? result.problem.message : null} /></View>
+                  <View style={{ flex: 1 }}><Field label={t('{currency} for 1 {currency2}', { currency: group.currency, currency2: form.currency })} value={form.rate.rate} onChangeText={(rate) => set({ rate: { rate: rate.replace(',', '.'), date: form.occurredOn, source: TYPED_RATE } })} inputMode="decimal" error={result.problem?.field === 'rate' ? t(result.problem.message) : null} /></View>
                   <IconButton name="close" label={t('Remove the rate')} onPress={() => set({ rate: null })} />
                 </Row>
                 <Text variant="small" tone="textMuted">{`${result.convertedText ? `${t('Counts as {convertedText} in this group.', { convertedText: result.convertedText })} ` : ''}${rateSource(form.rate.source)}, ${form.rate.date}.`}</Text>
@@ -267,7 +275,7 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
       ) : null}
 
       <PayerSheet open={sheet === 'payer'} onClose={() => setSheet(null)} form={form} set={set} group={group} result={result} />
-      <SplitSheet open={sheet === 'split'} onClose={() => setSheet(null)} form={form} set={set} group={group} result={result} saveDefault={mode.kind === 'edit' || !online ? null : saveDefault} tools={<Row wrap gap={8}>
+      <SplitSheet open={sheet === 'split'} onClose={() => setSheet(null)} form={form} set={set} group={group} result={result} saveDefault={mode.kind === 'edit' ? null : saveDefault} tools={<Row wrap gap={8}>
           {mode.kind === 'new' ? <Button kind="secondary" small icon="qr" label={t('Let people pick their items')} disabled={!online} busy={busy} onPress={live} /> : null}
         </Row>} />
       <DateSheet open={sheet === 'date'} value={form.occurredOn} title={form.repeat ? t('First date') : t('Date')} onPick={(occurredOn) => set({ occurredOn })} onClose={() => setSheet(null)} />
@@ -279,7 +287,7 @@ export function ExpenseEditor({ initial, group: first, mode, back }: { initial: 
           {settingRow('receipt', t('Split by item'), t('Choose who had what'), () => { if (form.split !== 'itemized') set({ split: 'itemized', items: form.items.length ? form.items : [blankItem('item', activeMembers(group).map((m) => m.id))] }); setSheet('split'); })}
         </List>
       </Sheet>
-      <CategorySheet own={group.categories} footer={canWrite(group) && !group.hidden && online ? <Button kind="plain" small icon="tag" label={t('Edit your own categories')} onPress={() => { setSheet(null); router.push(`/group/${group.id}/categories`); }} /> : null} open={sheet === 'category'} value={form.categoryId} onPick={(categoryId) => set({ categoryId, categoryChosen: true })} onClose={() => setSheet(null)} />
+      <CategorySheet own={group.categories} footer={canWrite(group) && !group.hidden ? <Button kind="plain" small icon="tag" label={t('Edit your own categories')} onPress={() => { setSheet(null); router.push(`/group/${group.id}/categories`); }} /> : null} open={sheet === 'category'} value={form.categoryId} onPick={(categoryId) => set({ categoryId, categoryChosen: true })} onClose={() => setSheet(null)} />
       <CurrencySheet open={sheet === 'currency'} value={form.currency} first={[group.currency, profile?.defaultCurrency ?? '']} onPick={(currency) => set({ currency, rate: null })} onClose={() => setSheet(null)} />
       <Sheet open={sheet === 'repeat'} onClose={() => setSheet(null)} title={t('Repeat')} footer={<Button label={t('Done')} onPress={() => setSheet(null)} />}>
         {mode.kind === 'rule' ? null : <Chips<'never' | 'on'> label={t('Repeat')} value={repeat ? 'on' : 'never'} onChange={(v) => set({ repeat: v === 'never' ? null : form.repeat ?? defaultRepeat })} options={[{ key: 'never', label: t('Never') }, { key: 'on', label: t('Repeat') }]} />}

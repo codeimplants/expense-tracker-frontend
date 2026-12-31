@@ -34,7 +34,7 @@ function Change({ g }: { g: Group }) {
     setRate(found);
   });
   const save = async () => {
-    const when = dates.from || dates.to ? ` dated ${dates.from ? `from ${dates.from}` : ''}${dates.from && dates.to ? ' ' : ''}${dates.to ? `up to ${dates.to}` : ''}` : '';
+    const when = dates.from || dates.to ? t(dates.from && dates.to ? ' dated from {from} up to {to}' : dates.from ? ' dated from {from}' : ' dated up to {to}', dates) : '';
     if (!(await confirm({ title: t('Change the rate?'), body: t('Every {currency} expense{when} will count at 1 {currency2} = {rate} {currency3}. Balances change for everyone in the group.', { currency, when, currency2: currency, rate: rate.rate, currency3: g.currency }), confirm: t('Change the rate') }))) return;
     await run(async () => {
       let changed = 0;
@@ -47,7 +47,7 @@ function Change({ g }: { g: Group }) {
   return (
     <Stack>
       <Text tone="textMuted">{t('Use this when you know the rate you really paid. It changes many expenses at once and turns them into {currency}.', { currency: g.currency })}</Text>
-      <SelectButton label={t('Expenses paid in')} value={currency ?? 'Choose a currency'} onPress={() => setPicking(true)} />
+      <SelectButton label={t('Expenses paid in')} value={currency ?? t('Choose a currency')} onPress={() => setPicking(true)} />
       {currency === g.currency ? <Banner icon="alert" tone="warning">{t('{currency} is the group’s own currency, so it needs no rate.', { currency: g.currency })}</Banner> : null}
       <Card><Stack gap={10}>
         <Field label={t('{currency} for 1 {x}', { currency: g.currency, x: currency ?? '…' })} value={rate.rate} onChangeText={(t) => setRate({ rate: t.replace(',', '.').trim(), date: today(), source: TYPED_RATE })} inputMode="decimal" error={rate.rate && !isRate(rate.rate) ? t('Enter a rate above zero, such as 83.125.') : null} {...(rate.rate ? { help: `${rateSource(rate.source)}, ${rate.date}` } : {})} />

@@ -8,6 +8,14 @@ export interface PickedImage {
   uri: string;
   mime: string;
 }
+/** Photos that wait on this device until they can be sent. */
+export interface Files {
+  keep(id: string, image: PickedImage): Promise<void>;
+  get(id: string, mime: string): Promise<PickedImage | null>;
+  remove(id: string): Promise<void>;
+  /** The ids of everything kept. */
+  list(): Promise<string[]>;
+}
 export interface Platform {
   isWeb: boolean;
   /** Ordinary storage: IndexedDB on web, MMKV on phones. */
@@ -21,6 +29,7 @@ export interface Platform {
   onConnection(callback: () => void): () => void;
   /** Runs one at a time across every open tab of the same browser. */
   alone<T>(name: string, work: () => Promise<T>): Promise<T>;
+  files: Files;
   addFile(form: FormData, image: PickedImage): Promise<void>;
   /** Shares the file on phones and downloads it on web. */
   saveFile(file: { name: string; mime: string; encoding: 'utf8' | 'base64'; data: string }): Promise<void>;

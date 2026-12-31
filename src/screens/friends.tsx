@@ -1,5 +1,5 @@
 import { addUp, useFriends, type Person } from '@app/data';
-import { Button, Empty, IconButton, Input, tabular, Text, useWide } from '@app/ui';
+import { Button, Chips, Empty, IconButton, Input, tabular, Text, useWide } from '@app/ui';
 import { useRouter } from '@app/nav';
 import { useState } from 'react';
 import { t } from '@/i18n';
@@ -8,11 +8,13 @@ import { PeopleList, Section } from '@/components/rows-people';
 import { openSettings } from '@/components/settings-sheet';
 import { above, amounts, below } from '@/components/words';
 
+type Show = 'all' | 'owed' | 'owe' | 'settled';
 export default function Friends() {
   const router = useRouter();
   const wide = useWide();
   const people = useFriends();
   const [query, setQuery] = useState('');
+  const [show, setShow] = useState<Show>('all');
   const add = () => router.push('/friend/new');
   const part = (title: string, list: Person[], tone?: 'positive' | 'negative') => list.length ? (
     <>
@@ -25,17 +27,20 @@ export default function Friends() {
       <Gate of={people}>
         {(all) => {
           if (!all.length) return <Empty icon="friends" title={t('Nobody here yet')} body={t('Add someone by name to share costs with them. They don’t need an account.')}><Button label={t('Add a friend')} onPress={add} /></Empty>;
-          const shown = all.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
+          const looking = query.trim().toLowerCase();
+          const named = all.filter((p) => p.name.toLowerCase().includes(looking));
+          const shown = named.filter((p) => show === 'all' || (show === 'settled' ? !p.balances.length : (show === 'owe' ? below(p.balances) : above(p.balances)).length > 0));
           // Somebody who owes you in one currency and is owed in another is listed once, by the first.
-          const owed = shown.filter((p) => above(p.balances).length);
-          const owe = shown.filter((p) => !above(p.balances).length && p.balances.length);
+          const owed = show === 'owe' ? [] : shown.filter((p) => above(p.balances).length);
+          const owe = shown.filter((p) => !owed.includes(p) && p.balances.length);
           return (
             <>
               <Input value={query} onChangeText={setQuery} placeholder={t('Find a friend')} aria-label={t('Find a friend')} autoCorrect={false} returnKeyType="search" />
+              {all.length > 1 ? <Chips tight label={t('Show')} value={show} onChange={setShow} options={[{ key: 'all', label: t('All'), minWidth: 60 }, { key: 'owed', label: t('You get back') }, { key: 'owe', label: t('You owe') }, { key: 'settled', label: t('Settled') }]} /> : null}
               {part(t('Owe you'), owed, 'positive')}
               {part(t('You owe'), owe, 'negative')}
               {part(t('Settled up'), shown.filter((p) => !p.balances.length))}
-              {shown.length ? null : <Text tone="textMuted" center style={{ paddingVertical: 24 }}>{t('Nobody by that name.')}</Text>}
+              {shown.length ? null : <Text tone="textMuted" center style={{ paddingVertical: 24 }}>{looking && !named.length ? t('Nobody by that name.') : t('Nobody like that right now.')}</Text>}
             </>
           );
         }}

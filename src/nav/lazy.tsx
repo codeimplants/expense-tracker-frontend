@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { Button, Empty, Loading, Screen } from '@app/ui';
 import { useEffect, useState, type ComponentType } from 'react';
 
@@ -24,7 +25,7 @@ export function lazyScreen(load: Load): LazyScreen {
       return () => { here = false; };
     }, [state]);
     if (Ready) return <Ready />;
-    if (state === 'failed') return <Screen><Empty icon="offline" title="This page didn’t load" body="Check your connection, then try again."><Button label="Try again" onPress={() => setState('loading')} /></Empty></Screen>;
+    if (state === 'failed') return <Screen><Empty icon="offline" title={t('This page didn’t load')} body={t('Check your connection, then try again.')}><Button label={t('Try again')} onPress={() => setState('loading')} /></Empty></Screen>;
     return <Screen><Loading /></Screen>;
   }
   return { Page, preload };

@@ -5,7 +5,7 @@ import { useLocalSearchParams } from '@app/nav';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Gate, Page, useAction, useSaveCheck } from '@/components/page';
-import { canWrite } from '@/components/words';
+import { canWrite, orKept } from '@/components/words';
 import { t } from '@/i18n';
 
 const ICONS: [IconName, string][] = [
@@ -28,11 +28,11 @@ function Own({ g }: { g: Group }) {
   const write = canWrite(g);
   const add = () => setDraft({ id: uuidv7(), isNew: true, name: '', icon: 'tag', color: GROUP_COLORS[g.categories.length % GROUP_COLORS.length]! });
   const remove = async (c: { id: string; name: string }) => {
-    if (await confirm({ title: t('Delete “{name}”?', { name: c.name }), body: t('Expenses in it are kept, and move to “Something else”.'), confirm: t('Delete'), danger: true })) await run(async () => { await deleteCategory(g.id, c.id); toast(t('Deleted.')); });
+    if (await confirm({ title: t('Delete “{name}”?', { name: c.name }), body: t('Expenses in it are kept, and move to “Something else”.'), confirm: t('Delete'), danger: true })) await run(async () => { await deleteCategory(g.id, c.id); toast(orKept(t('Deleted.'))); });
   };
   const save = async (d: SaveCategory & { id: string; isNew: boolean }) => {
     if (!d.isNew && !(await sure(t('Expenses in it show the new name and picture.')))) return;
-    await run(async () => { await saveCategory(g.id, d.id, { name: d.name.trim(), icon: d.icon, color: d.color }); setDraft(null); toast(t('Saved.')); });
+    await run(async () => { await saveCategory(g.id, d.id, { name: d.name.trim(), icon: d.icon, color: d.color }); setDraft(null); toast(orKept(t('Saved.'))); });
   };
   return (
     <Stack>
@@ -59,11 +59,11 @@ function Editor({ draft: d, set, save, busy }: { draft: Draft | null; set: (d: D
           <Field label={t('Name')} value={d.name} onChangeText={(name) => set({ ...d, name })} maxLength={40} error={tried && !d.name.trim() ? t('Enter a name.') : null} />
           <Text variant="label">{t('Icon')}</Text>
           <View role="radiogroup" aria-label={t('Icon')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-            {ICONS.map(([icon, label]) => <Pressable key={icon} role="radio" aria-checked={icon === d.icon} aria-label={label} onPress={() => set({ ...d, icon })} style={pick(icon === d.icon)}><Icon name={icon} /></Pressable>)}
+            {ICONS.map(([icon, label]) => <Pressable key={icon} role="radio" aria-checked={icon === d.icon} aria-label={t(label)} onPress={() => set({ ...d, icon })} style={pick(icon === d.icon)}><Icon name={icon} /></Pressable>)}
           </View>
           <Text variant="label">{t('Colour')}</Text>
           <View role="radiogroup" aria-label={t('Colour')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-            {GROUP_COLORS.map((color, i) => <Pressable key={color} role="radio" aria-checked={color === d.color} aria-label={COLOURS[i]} onPress={() => set({ ...d, color })} style={pick(color === d.color)}><View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>{color === d.color ? <Icon name="check" size={17} color="#FFFFFF" /> : null}</View></Pressable>)}
+            {GROUP_COLORS.map((color, i) => <Pressable key={color} role="radio" aria-checked={color === d.color} aria-label={t(COLOURS[i]!)} onPress={() => set({ ...d, color })} style={pick(color === d.color)}><View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>{color === d.color ? <Icon name="check" size={17} color="#FFFFFF" /> : null}</View></Pressable>)}
           </View>
         </>
       ) : null}

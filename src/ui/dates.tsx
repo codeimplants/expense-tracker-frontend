@@ -61,7 +61,7 @@ export function DateSheet({ open, value, onPick, onClose, title = t('Choose a da
         <IconButton name="next" label={t('Next month')} onPress={() => move(1)} />
       </Row>
       <View style={{ backgroundColor: c.surface, borderRadius: radii.l, padding: space.m, borderWidth: 1, borderColor: c.edge }}>
-        <View style={{ flexDirection: 'row' }} aria-hidden>{['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => <Text key={d} variant="small" tone="textMuted" center style={{ flex: 1 }}>{d}</Text>)}</View>
+        <View style={{ flexDirection: 'row' }} aria-hidden>{[1, 2, 3, 4, 5, 6, 7].map((d) => <Text key={d} variant="small" tone="textMuted" center style={{ flex: 1 }} numberOfLines={1}>{weekdayName(d)}</Text>)}</View>
         {Array.from({ length: cells.length / 7 }, (_, w) => (
           <View key={w} style={{ flexDirection: 'row' }}>
             {cells.slice(w * 7, w * 7 + 7).map((d, i) => {

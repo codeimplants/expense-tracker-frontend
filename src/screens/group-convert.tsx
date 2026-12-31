@@ -8,7 +8,7 @@ import { useStale } from '@/components/conflict';
 import { Gate, Page, useAction, useBack } from '@/components/page';
 import { CurrencySheet } from '@/components/pickers';
 import { plural, rateSource } from '@/components/words';
-import { t } from '@/i18n';
+import { currencyName, t } from '@/i18n';
 
 export default function Convert() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -23,7 +23,7 @@ function Choose({ g }: { g: Group }) {
   return (
     <Stack>
       <Text tone="textMuted">{t('Turn every expense into one currency, so each person has a single balance. The original amounts and the rates stay on each expense.')}</Text>
-      <SelectButton label={t('Convert everything to')} value={`${cur.name} (${cur.symbol})`} onPress={() => setPicking(true)} />
+      <SelectButton label={t('Convert everything to')} value={`${currencyName(cur)} (${cur.symbol})`} onPress={() => setPicking(true)} />
       <Gate of={preview} compact>{(p) => <Rates key={`${to}${p.rows.map((r) => r.currency).join()}`} g={g} p={p} to={to} />}</Gate>
       <CurrencySheet open={picking} onClose={() => setPicking(false)} value={to} first={[...new Set([g.currency, ...g.balances.map((b) => b.currency)])]} onPick={setTo} />
     </Stack>

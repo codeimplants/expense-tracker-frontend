@@ -1,5 +1,5 @@
 import type { Expense, Group, Synced } from '@app/contract';
-import { dayName, Pull, radii, Text, useColors, useWide } from '@app/ui';
+import { dayName, PLUS, Pull, radii, Text, useColors, useWide } from '@app/ui';
 import { useCallback, useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { ActivityIndicator, SectionList, useWindowDimensions, View } from 'react-native';
 import { isWeb } from './device';
@@ -34,7 +34,7 @@ export function ExpenseList({ expenses, group, onOpen, selected, header, empty, 
     <View style={{ flex: 1, marginHorizontal: -edge }}><Pull refresh={refresh}><SectionList
       onEndReachedThreshold={1.5} onEndReached={() => loadMore?.()} removeClippedSubviews={!isWeb} windowSize={9} maxToRenderPerBatch={12}
       ListFooterComponent={loadingMore ? <View style={{ paddingVertical: 16 }}><ActivityIndicator accessibilityLabel={t('Loading older expenses')} color={c.accent} /></View> : null}
-      style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: edge, paddingBottom: 24 }} sections={sections} keyExtractor={(e) => e.id} stickySectionHeadersEnabled={false} initialNumToRender={16} showsVerticalScrollIndicator={false}
+      style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: edge, paddingBottom: 24 + (wide ? 0 : PLUS.room) }} sections={sections} keyExtractor={(e) => e.id} stickySectionHeadersEnabled={false} initialNumToRender={16} showsVerticalScrollIndicator={false}
       {...(header ? { ListHeaderComponent: header } : {})} {...(empty ? { ListEmptyComponent: empty } : {})} {...(!isWeb ? { refreshing: refresh.busy, onRefresh: refresh.run } : {})}
       renderSectionHeader={({ section }) => (table ? <View style={{ backgroundColor: c.surface, borderTopLeftRadius: radii.l, borderTopRightRadius: radii.l, borderWidth: 1, borderBottomWidth: 0, borderColor: c.edge }}><TableHead /></View> : <Text variant="small" tone="textMuted" role="heading" style={{ paddingTop: 14, paddingBottom: 8, paddingHorizontal: 4 }}>{dayName(section.day)}</Text>)}
       renderItem={({ item, index, section }) => {

@@ -39,7 +39,7 @@ function Bill({ b, g, refetch }: { b: LiveSplit; g: Group; refetch: () => void }
   if (b.status !== 'open') return <Empty icon="check" title={b.status === 'saved' ? t('This bill is saved') : t('This bill was cancelled')} body={b.status === 'saved' ? t('Its link no longer works.') : t('Nothing was added to the group.')}>{b.expenseId ? <Button label={t('Open the expense')} onPress={() => router.replace(`/expense/${b.expenseId}`)} /> : null}</Empty>;
   const expired = b.expiresAt < new Date().toISOString();
   const free = b.items.filter((i) => i.kind === 'item' && !i.guestIds.length).length;
-  const guest = (id: string) => b.guests.find((x) => x.id === id)?.name ?? 'Guest';
+  const guest = (id: string) => b.guests.find((x) => x.id === id)?.name ?? t('Guest');
   const total = itemsTotal(b.items);
   const renew = () => void run(async () => { setUrl(await renewLiveSplit(b.id)); refetch(); });
   const review = async () => {
@@ -52,10 +52,10 @@ function Bill({ b, g, refetch }: { b: LiveSplit; g: Group; refetch: () => void }
       <Card><Stack>
         {expired ? <Banner icon="clock" tone="warning">{t('The link has expired. Make a new one if people still need to choose.')}</Banner> : url ? <><Qr value={url} label={t('Code for this bill')} /><Text variant="small" center selectable testID="bill-link">{url}</Text></> : <Text tone="textMuted">{t('The link was made on another device. Make a new one to share it from here.')}</Text>}
         <Text center tone="textMuted">{t('Ask everyone to scan this and tap what they had. They don’t need an account.')}</Text>
-        {url && !expired ? <Row gap={8}><Button style={{ flex: 1 }} icon="share" label={t('Share')} onPress={() => void run(async () => { if ((await share(`Tap what you had from “${b.title}”: ${url}`)) === 'copied') toast(t('Message copied.')); })} /><Button style={{ flex: 1 }} kind="secondary" icon="copy" label={t('Copy link')} onPress={() => void copy(url).then(() => toast(t('Link copied.')))} /></Row> : null}
+        {url && !expired ? <Row gap={8}><Button style={{ flex: 1 }} icon="share" label={t('Share')} onPress={() => void run(async () => { if ((await share(t('Tap what you had from “{title}”: {url}', { title: b.title, url }))) === 'copied') toast(t('Message copied.')); })} /><Button style={{ flex: 1 }} kind="secondary" icon="copy" label={t('Copy link')} onPress={() => void copy(url).then(() => toast(t('Link copied.')))} /></Row> : null}
         <Button kind="plain" small icon="refresh" label={t('Make a new link')} busy={busy} onPress={renew} />
       </Stack></Card>
-      <Section title={b.guests.length ? plural(b.guests.length, 'person has', 'people have') + ' joined' : t('Nobody has joined yet')} />
+      <Section title={b.guests.length ? t(b.guests.length === 1 ? '1 person has joined' : '{n} people have joined', { n: b.guests.length }) : t('Nobody has joined yet')} />
       {b.guests.length ? <List>{b.guests.map((x) => { const m = memberFor(x.id); return <ListRow key={x.id} chevron left={<Avatar name={x.name} id={x.id} size={36} />} title={x.name} subtitle={m ? t('Counts as {name}', { name: nameIn(g, m) }) : t('Not matched to anyone in the group')} onPress={() => setPicking(x.id)} />; })}</List> : null}
       <Section title={t('Items')} />
       <List>{b.items.map((i) => <ListRow key={i.id} testID="bill-item" title={i.name || cap(i.kind)} subtitle={i.kind !== 'item' ? t('Shared in line with each person’s items') : i.guestIds.length ? i.guestIds.map(guest).join(', ') : t('Nobody yet')} right={<Text variant="strong" style={tabular}>{formatMoney(i.kind === 'discount' ? -i.amountMinor : i.amountMinor, b.currency)}</Text>} />)}</List>

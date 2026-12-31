@@ -7,7 +7,7 @@ import { KeyboardRoom } from './keyboard';
 import { Move } from './move';
 import { Pull } from './pull';
 import { useColors, useWide } from './theme';
-import { space } from './tokens';
+import { PLUS, space } from './tokens';
 import { t } from '@/i18n';
 
 export interface ScreenProps {
@@ -48,9 +48,11 @@ export function Screen({ title, kicker, onBack, actions, children, footer, notic
   const { bottom } = insets;
   const wide = useWide();
   const inside = wide && !alone;
+  // The tab bar's round button and the gap around it lie over the end of the page.
+  const under = tab && !wide ? PLUS.room : 0;
   const edge = inside ? space.xxl : space.l;
   const column = { width: '100%', alignSelf: 'center', ...(alone ? { maxWidth: width + edge * 2 } : null) } as const;
-  const body = <View style={[column, { gap: 14, paddingHorizontal: edge, paddingTop: space.xs, paddingBottom: space.xl + (footer || tab ? 0 : bottom) }, scroll ? null : { flex: 1, paddingBottom: 0 }]}>{notice}{children}</View>;
+  const body = <View style={[column, { gap: 14, paddingHorizontal: edge, paddingTop: space.xs, paddingBottom: space.xl + (footer ? 0 : tab ? under : bottom) }, scroll ? null : { flex: 1, paddingBottom: 0 }]}>{notice}{children}</View>;
   const row = (
     <Row gap={space.s} style={[column, { minHeight: inside ? 92 : 64, paddingHorizontal: edge, paddingTop: inside ? space.l : space.s, paddingBottom: space.s }]}>
       {onBack && !(inside && tab) ? <IconButton name={closes ? 'close' : 'arrow-back'} label={closes ? t('Close') : t('Back')} onPress={onBack} /> : null}
@@ -80,7 +82,7 @@ export function Screen({ title, kicker, onBack, actions, children, footer, notic
       ) : body}
       </Rise>
       </KeyboardRoom>
-      {footer ? <View style={[column, { paddingHorizontal: edge, paddingTop: space.s, paddingBottom: space.m + (tab ? 0 : bottom) }]}>{footer}</View> : null}
+      {footer ? <View style={[column, { paddingHorizontal: edge, paddingTop: space.s, paddingBottom: space.m + (tab ? under : bottom) }]}>{footer}</View> : null}
     </View>
   );
 }

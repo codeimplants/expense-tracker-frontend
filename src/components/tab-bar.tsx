@@ -1,9 +1,10 @@
 import { useNotifications } from '@app/data';
 import { useGlobalSearchParams, useRouter, useScreenName } from '@app/nav';
-import { Icon, Move, Text, useColors, type IconName } from '@app/ui';
-import { memo } from 'react';
-import { Pressable, View } from 'react-native';
+import { Icon, Move, PLUS, Text, useColors, type IconName } from '@app/ui';
+import { memo, useId, useState } from 'react';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { t, useSpoken } from '@/i18n';
 import { isWeb } from './device';
 
@@ -19,6 +20,10 @@ export function useNewExpense(): () => void {
   const { id, key } = useGlobalSearchParams<{ id?: string; key?: string }>();
   return () => router.push(name.startsWith('Group') && id ? `/expense/new?group=${id}` : name.startsWith('Friend') && key ? `/expense/new?person=${encodeURIComponent(key)}` : '/expense/new');
 }
+const R = PLUS.size / 2;
+const NOTCH = R + PLUS.gap;
+/** The top edge of the bar. It bends softly into the gap around the button on the left, and comes out of it sharply on the right. */
+const edge = (x: number, width: number) => `M0 0.5 H${x - 60} C${x - 46} 0.5 ${x - 35.7} 18 ${x - 23.8} 28.2 A${NOTCH} ${NOTCH} 0 0 0 ${x + NOTCH} 0.5 H${width}`;
 export const TabBar = memo(function TabBar({ front }: { front: Tab }) {
   useSpoken();
   const c = useColors();
@@ -26,6 +31,8 @@ export const TabBar = memo(function TabBar({ front }: { front: Tab }) {
   const insets = useSafeAreaInsets();
   const unread = useNotifications().unread;
   const add = useNewExpense();
+  const [width, setWidth] = useState(useWindowDimensions().width);
+  const glow = `glow${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const tab = ([name, href, icon]: (typeof TABS)[number]) => {
     const on = front === name;
     const label = t(name);
@@ -36,13 +43,26 @@ export const TabBar = memo(function TabBar({ front }: { front: Tab }) {
       </Pressable>
     );
   };
+  const pad = Math.max(12, insets.bottom + 4);
+  const height = 64 + pad;
   return (
-    <View role={isWeb ? 'navigation' : 'tablist'} aria-label={t('Main')} style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.surface, paddingTop: 8, paddingHorizontal: 8, paddingBottom: Math.max(8, insets.bottom) }}>
-      {TABS.slice(0, 2).map(tab)}
-      <View style={{ flex: 1, alignItems: 'center' }}>
-        <Pressable role="button" aria-label={t('Add expense')} onPress={add} style={({ pressed }) => ({ width: 56, height: 52, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: c.brand, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}><Icon name="plus" size={28} color={c.onBrand} /></Pressable>
+    <View pointerEvents="box-none" role={isWeb ? 'navigation' : 'tablist'} aria-label={t('Main')} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: -(R + NOTCH), paddingTop: R }}>
+      <Svg aria-hidden pointerEvents="none" width={width} height={height} style={{ position: 'absolute', left: 0, bottom: 0 }}>
+        <Path d={`${edge(width / 2, width)} V${height} H0 Z`} fill={c.surface} />
+        <Path d={edge(width / 2, width)} fill="none" stroke={c.border} strokeWidth={1} />
+      </Svg>
+      <View pointerEvents="box-none" style={{ flexDirection: 'row', paddingTop: 12, paddingHorizontal: 10, paddingBottom: pad }}>
+        {TABS.slice(0, 2).map(tab)}
+        <View pointerEvents="none" style={{ width: NOTCH * 2 + 18 }} />
+        {TABS.slice(2).map(tab)}
       </View>
-      {TABS.slice(2).map(tab)}
+      <Pressable role="button" aria-label={t('Add expense')} testID="add-expense" onPress={add} style={({ pressed }) => ({ position: 'absolute', top: 0, left: width / 2 - R, width: PLUS.size, height: PLUS.size, borderRadius: R, transform: [{ scale: pressed ? 0.94 : 1 }], shadowColor: c.glow[1], shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 6, backgroundColor: c.glow[1] })}>
+        <Svg aria-hidden width={PLUS.size} height={PLUS.size}>
+          <Defs><LinearGradient id={glow} x1="0.1" y1="0" x2="0.9" y2="1"><Stop offset={0} stopColor={c.glow[0]} /><Stop offset={1} stopColor={c.glow[1]} /></LinearGradient></Defs>
+          <Circle cx={R} cy={R} r={R} fill={`url(#${glow})`} />
+        </Svg>
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={28} color={c.onBrand} /></View>
+      </Pressable>
     </View>
   );
 });

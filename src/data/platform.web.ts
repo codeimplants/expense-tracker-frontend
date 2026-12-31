@@ -31,6 +31,10 @@ const store: KeyValue = {
   keys: async (prefix) => (await run('readonly', (s) => s.getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uffff`)))).map(String),
 };
 
+const PHOTO = 'photo:';
+/** One address for each kept photo, however often it is shown. */
+const addresses = new Map<string, string>();
+
 export const platform: Platform = {
   isWeb: true,
   store,
@@ -49,6 +53,25 @@ export const platform: Platform = {
     };
   },
   alone: (name, work) => ('locks' in navigator ? (navigator.locks.request(name, work) as ReturnType<typeof work>) : work()),
+  files: {
+    // The browser keeps the photo itself, so it is still there after a restart.
+    keep: async (id, image) => {
+      const photo = await (await fetch(image.uri)).blob();
+      await run('readwrite', (s) => s.put(photo, PHOTO + id));
+    },
+    get: async (id, mime) => {
+      let uri = addresses.get(id);
+      if (!uri) {
+        const photo = (await run('readonly', (s) => s.get(PHOTO + id))) as Blob | undefined;
+        if (!photo) return null;
+        addresses.set(id, (uri = URL.createObjectURL(photo)));
+      }
+      return { uri, mime };
+    },
+    // The address stays until the page closes, because the photo may be on screen.
+    remove: (id) => store.remove(PHOTO + id),
+    list: async () => (await store.keys(PHOTO)).map((k) => k.slice(PHOTO.length)),
+  },
   addFile: async (form, image) => form.append('file', await (await fetch(image.uri)).blob(), 'receipt'),
   saveFile: async (file) => {
     const bytes = file.encoding === 'base64' ? Uint8Array.from(atob(file.data), (ch) => ch.charCodeAt(0)) : file.data;

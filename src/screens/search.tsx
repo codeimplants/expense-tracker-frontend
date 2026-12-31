@@ -1,6 +1,6 @@
 import { categoryById, type SearchFilter } from '@app/contract';
 import { useFriends, useGroups, useSearch } from '@app/data';
-import { Banner, Button, Chip, Chips, DateField, Empty, Field, IconTile, Input, List, PickSheet, Row, SelectButton, Sheet, Stack, Text, Avatar } from '@app/ui';
+import { Banner, Button, Chip, Chips, DateField, Empty, Field, IconTile, Input, List, PickSheet, Row, SelectButton, Sheet, Stack, Text, Avatar, dateText } from '@app/ui';
 import { useLocalSearchParams, useRouter } from '@app/nav';
 import { formatMoney } from '@app/money';
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
@@ -38,7 +38,7 @@ export default function SearchPage() {
   const chips: [string, Partial<Filters>][] = [
     ...(f.kind ? [[t(KINDS[f.kind]), { kind: null }] as [string, Partial<Filters>]] : []),
     ...(group ? [[groupTitle(group), { group: null }] as [string, Partial<Filters>]] : []), ...(person ? [[person.name, { person: null }] as [string, Partial<Filters>]] : []), ...(f.category ? [[t(categoryById(f.category).name), { category: null }] as [string, Partial<Filters>]] : []),
-    ...(f.from || f.to ? [[`${f.from ?? 'Any'} to ${f.to ?? 'today'}`, { from: null, to: null }] as [string, Partial<Filters>]] : []), ...(f.min || f.max ? [[f.min && f.max ? `${f.min} to ${f.max}` : f.min ? `${f.min} or more` : `Up to ${f.max}`, { min: '', max: '' }] as [string, Partial<Filters>]] : []),
+    ...(f.from || f.to ? [[t('{from} to {to}', { from: f.from ? dateText(f.from) : t('Any date'), to: f.to ? dateText(f.to) : t('Today') }), { from: null, to: null }] as [string, Partial<Filters>]] : []), ...(f.min || f.max ? [[f.min && f.max ? t('{from} to {to}', { from: f.min, to: f.max }) : f.min ? t('{x} or more', { x: f.min }) : t('Up to {x}', { x: f.max }), { min: '', max: '' }] as [string, Partial<Filters>]] : []),
   ];
   const open = useCallback((id: string) => router.push(`/expense/${id}`), [router]);
   const own = useMemo(() => groups.filter((g) => !f.group || g.id === f.group).flatMap((g) => g.categories), [groups, f.group]);
@@ -64,9 +64,9 @@ export default function SearchPage() {
       )}
       <Sheet open={sheet === 'filters'} onClose={() => setSheet(null)} title={t('Filters')} footer={<Row><Button style={{ flex: 1 }} kind="secondary" label={t('Clear all')} onPress={() => { setF(NONE); setSheet(null); }} /><Button style={{ flex: 1 }} label={t('Show results')} onPress={() => { setF({ ...f, min: draftMin.trim(), max: draftMax.trim() }); setSheet(null); }} /></Row>}>
         <Chips<keyof typeof KINDS | 'any'> label={t('Kind')} value={f.kind ?? 'any'} onChange={(k) => setF({ ...f, kind: k === 'any' ? null : k })} options={[{ key: 'any', label: t('Everything') }, ...(Object.keys(KINDS) as (keyof typeof KINDS)[]).map((key) => ({ key, label: t(KINDS[key]) }))]} />
-        <SelectButton label={t('Group')} value={group ? groupTitle(group) : 'Any group'} onPress={() => setSheet('group')} />
-        <SelectButton label={t('Person')} value={person?.name ?? 'Anyone'} onPress={() => setSheet('person')} />
-        <SelectButton label={t('Category')} value={f.category ? t(categoryById(f.category).name) : 'Any category'} onPress={() => setSheet('category')} />
+        <SelectButton label={t('Group')} value={group ? groupTitle(group) : t('Any group')} onPress={() => setSheet('group')} />
+        <SelectButton label={t('Person')} value={person?.name ?? t('Anyone')} onPress={() => setSheet('person')} />
+        <SelectButton label={t('Category')} value={f.category ? t(categoryById(f.category).name) : t('Any category')} onPress={() => setSheet('category')} />
         <Row style={{ alignItems: 'flex-start' }}><DateField label={t('From')} value={f.from} onChange={(from) => setF({ ...f, from })} onClear={() => setF({ ...f, from: null })} /><DateField label={t('To')} value={f.to} onChange={(to) => setF({ ...f, to })} onClear={() => setF({ ...f, to: null })} /></Row>
         <Row style={{ alignItems: 'flex-start' }}><Stack style={{ flex: 1 }}><Field label={t('At least')} value={draftMin} onChangeText={setMin} inputMode="decimal" placeholder="0" error={draftMin.trim() && !AMOUNT.test(draftMin.trim()) ? t('Enter a number.') : null} /></Stack><Stack style={{ flex: 1 }}><Field label={t('At most')} value={draftMax} onChangeText={setMax} inputMode="decimal" placeholder={t('Any')} error={draftMax.trim() && !AMOUNT.test(draftMax.trim()) ? t('Enter a number.') : null} /></Stack></Row>
         <Text variant="small" tone="textMuted">{t('Amounts are compared in each expense’s own currency.')}</Text>

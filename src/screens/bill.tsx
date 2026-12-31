@@ -78,8 +78,8 @@ function GuestBill() {
         {me ? null : <Card><Stack><Field label={t('Your name')} value={name} onChangeText={setName} autoCapitalize="words" autoComplete="name" maxLength={40} onSubmitEditing={join} /><Button label={t('Join the bill')} busy={busy} disabled={!name.trim()} onPress={join} /></Stack></Card>}
         <List>{shown!.items.filter((i) => i.kind === 'item').map((i) => {
           const mine = !!me && i.guestIds.includes(me.guestId);
-          const others = i.guestIds.filter((x) => x !== me?.guestId).map((x) => bill.guests.find((g) => g.id === x)?.name ?? 'Guest');
-          const who = [mine ? 'You' : '', ...others].filter(Boolean).join(', ');
+          const others = i.guestIds.filter((x) => x !== me?.guestId).map((x) => bill.guests.find((g) => g.id === x)?.name ?? t('Guest'));
+          const who = [mine ? t('You') : '', ...others].filter(Boolean).join(', ');
           return <ListRow key={i.id} testID="guest-item" selected={mine} label={`${mine ? t('Yours') : t('Not yours')}: ${i.name}, ${formatMoney(i.amountMinor, bill.currency)}`} left={me ? <Tick checked={mine} /> : undefined} title={i.name || t('Item')} subtitle={who || t('Nobody yet')} right={<Text variant="strong" style={tabular}>{formatMoney(i.amountMinor, bill.currency)}</Text>} {...(me ? { onPress: () => toggle(i.id, !mine) } : {})} />;
         })}</List>
         {bill.items.some((i) => i.kind !== 'item') ? <Stack gap={4}>{bill.items.filter((i) => i.kind !== 'item').map((i) => <Row key={i.id} style={{ justifyContent: 'space-between' }}><Text tone="textMuted">{cap(i.kind)}</Text><Text tone="textMuted" style={tabular}>{formatMoney(i.kind === 'discount' ? -i.amountMinor : i.amountMinor, bill.currency)}</Text></Row>)}</Stack> : null}

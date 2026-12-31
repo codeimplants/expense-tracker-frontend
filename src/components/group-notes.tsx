@@ -4,7 +4,7 @@ import { Button, Card, Empty, IconButton, useColors, ErrorText, Field, Row, Shee
 import { useState } from 'react';
 import { useStale } from '@/components/conflict';
 import { Gate, useAction, useSaveCheck } from '@/components/page';
-import { canWrite } from '@/components/words';
+import { canWrite, orKept } from '@/components/words';
 import { t } from '@/i18n';
 
 type Draft = { id: string; title: string; body: string; note: Note | null };
@@ -29,10 +29,10 @@ export function GroupNotes({ group: g }: { group: Group }) {
     void run(async () => {
       await saveOver('this note', draft.note?.version ?? null, (baseVersion) => saveNote(draft.id, { groupId: g.id, title: draft.title.trim(), body: draft.body, baseVersion }));
       setDraft(null);
-      toast(t('Saved.'));
+      toast(orKept(t('Saved.')));
     });
   };
-  const remove = async (n: Note) => { if (await confirm({ title: t('Delete “{title}”?', { title: n.title }), body: t('It’s removed for everyone in the group.'), confirm: t('Delete note'), danger: true })) await run(async () => { await deleteNote(n); setDraft(null); toast(t('Note deleted.')); }); };
+  const remove = async (n: Note) => { if (await confirm({ title: t('Delete “{title}”?', { title: n.title }), body: t('It’s removed for everyone in the group.'), confirm: t('Delete note'), danger: true })) await run(async () => { await deleteNote(n); setDraft(null); toast(orKept(t('Note deleted.'))); }); };
   return (
     <>
       <Gate of={notes}>

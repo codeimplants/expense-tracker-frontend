@@ -1,9 +1,14 @@
 import { APP_NAME, categoryById, describeChanges, type Activity, type Change, type Expense, type Group, type Member, type Role } from '@app/contract';
 import { dateText } from '@app/ui';
 import { t } from '@/i18n';
-import { TYPED_RATE, type CurrencyAmount, type Person, type Repeat } from '@app/data';
+import { changeWords } from '@/i18n/server';
+import { TYPED_RATE, wasKept, type CurrencyAmount, type Person, type Repeat } from '@app/data';
 import { countedExpense, expenseNets, formatMoney, toDecimalString } from '@app/money';
 
+/** What to say after a change that had to stay on this device. */
+export const keptWords = (): string => t('You’re offline. Your change is saved on this device and will sync once you’re online.');
+/** The usual words after saving, or the ones above when there was no connection. */
+export const orKept = (text: string): string => (wasKept() ? keptWords() : text);
 export const abs = (v: bigint) => (v < 0n ? -v : v);
 export const money = (b: CurrencyAmount) => formatMoney(abs(b.amountMinor), b.currency);
 export const amounts = (list: readonly CurrencyAmount[]) => list.map(money).join(' + ');
@@ -76,7 +81,7 @@ export function activityWords(a: Activity, myUserId: string, group?: Group): Act
   const where = a.groupHidden ? '' : t(' in {group}', { group: a.groupName });
   const now = a.after ?? a.before;
   const nameOf = (id: string) => (group ? nameIn(group, id, t('You')) : t('Someone'));
-  const changes = a.action === 'updated' ? describeChanges(a.before, a.after, nameOf).map((x) => ({ ...x, label: t(x.label) })) : [];
+  const changes = a.action === 'updated' ? describeChanges(a.before, a.after, nameOf).map(changeWords) : [];
   const name = text(now, 'name');
   const title = text(now, 'title');
   const what = text(now, 'description');

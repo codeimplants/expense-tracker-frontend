@@ -9,4 +9,6 @@ export type { QueuedChange } from './queue';
 export type { PickedImage } from './platform.types';
 export * from './expense-form';
 export { reloadAll } from './client';
+export { wasKept } from './perform';
+export { isQuiet, type Op } from './ops';
 export { platform } from './platform';

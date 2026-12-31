@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from '@app/nav';
 import { Button, Empty, IconButton, IconTile, List, ListRow, Segments, Text, timeText, useWide, type IconName } from '@app/ui';
 import { View } from 'react-native';
 import { t } from '@/i18n';
+import { fromServer } from '@/i18n/server';
 import { ActivityList } from '@/components/activity-list';
 import { Gate, Page, useAction } from '@/components/page';
 import { Section } from '@/components/rows-people';
@@ -54,8 +55,8 @@ function ForYou({ list }: { list: ReturnType<typeof useNotifications> }) {
     if (to) router.push(to);
   };
   const rows = (some: AppNotification[]) => <List>{some.map((n) => (
-    <ListRow key={n.id} label={`${n.readAt ? '' : `${t('New')}. `}${n.title}. ${n.body}`} onPress={() => open(n)} left={<IconTile icon={ICONS[n.kind] ?? 'bell'} />} title={n.title}
-      subtitle={<View><Text variant="small" numberOfLines={3}>{n.body}</Text><Text variant="small" tone="textMuted">{timeText(n.createdAt)}</Text></View>} />
+    <ListRow key={n.id} label={`${n.readAt ? '' : `${t('New')}. `}${fromServer(n.title)}. ${fromServer(n.body)}`} onPress={() => open(n)} left={<IconTile icon={ICONS[n.kind] ?? 'bell'} />} title={fromServer(n.title)}
+      subtitle={<View><Text variant="small" numberOfLines={3}>{fromServer(n.body)}</Text><Text variant="small" tone="textMuted">{timeText(n.createdAt)}</Text></View>} />
   ))}</List>;
   return (
     <Gate of={list}>

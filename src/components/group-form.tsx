@@ -9,7 +9,8 @@ import { useStale } from './conflict';
 import { Page, useAction, useBack, useSaveCheck, useUnsavedGuard } from './page';
 import { CurrencySheet } from './pickers';
 import { groupIcon } from './sidebar';
-import { t } from '@/i18n';
+import { orKept } from './words';
+import { currencyName, t } from '@/i18n';
 
 const TYPES: Record<GroupType, string> = { home: 'Home', trip: 'Trip', couple: 'Couple', event: 'Event', other: 'Other' };
 const COLOUR_NAMES = ['Indigo', 'Teal', 'Amber', 'Pink', 'Blue', 'Violet', 'Green', 'Red'];
@@ -45,7 +46,7 @@ export function GroupForm({ group, back, kind }: { group?: Group; back: string; 
       const { people: _p, ...fields } = form;
       const members = addName();
       await saveOver('this group', group?.version ?? null, (baseVersion) => saveGroup(ids.group, group ? groupInput(group, { ...fields, name: form.name.trim(), baseVersion }) : { ...fields, name: form.name.trim(), simplifyDebts: false, archived: false, defaultSplit: null, baseVersion: null, myMemberId: ids.me, members }));
-      toast(group ? t('Saved.') : t('{x} is ready.', { x: form.name.trim() }));
+      toast(orKept(group ? t('Saved.') : t('{x} is ready.', { x: form.name.trim() })));
       leave(group ? goBack : () => router.replace(`/group/${ids.group}`));
     });
   };
@@ -64,12 +65,12 @@ export function GroupForm({ group, back, kind }: { group?: Group; back: string; 
         })}
       </ScrollView>
       <Field label={t('Group name')} value={form.name} onChangeText={(name) => setForm({ ...form, name })} placeholder={t('Goa trip, Flat 402…')} maxLength={80} error={tried && !form.name.trim() ? t('Enter a name.') : null} />
-      {group ? null : <SelectButton label={t('Main currency')} value={`${cur.name} (${cur.symbol})`} onPress={() => setPicking(true)} />}
+      {group ? null : <SelectButton label={t('Main currency')} value={`${currencyName(cur)} (${cur.symbol})`} onPress={() => setPicking(true)} />}
       <View style={{ gap: 8 }}>
         <Text variant="heading">{t('Colour')}</Text>
         <View role="radiogroup" aria-label={t('Colour')} style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
           {GROUP_COLORS.map((color, i) => (
-            <Pressable key={color} role="radio" aria-checked={color === form.color} aria-label={COLOUR_NAMES[i]} onPress={() => setForm({ ...form, color })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable key={color} role="radio" aria-checked={color === form.color} aria-label={t(COLOUR_NAMES[i]!)} onPress={() => setForm({ ...form, color })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: color, alignItems: 'center', justifyContent: 'center', borderWidth: color === form.color ? 2 : 0, borderColor: c.text }}>{color === form.color ? <Icon name="check" size={18} color="#FFFFFF" /> : null}</View>
             </Pressable>
           ))}

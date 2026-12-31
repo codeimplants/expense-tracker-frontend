@@ -15,11 +15,11 @@ export function TargetSheet({ open, onClose, value, onPick }: { open: boolean; o
   const people = useFriends().data;
   const options = useMemo(() => {
     const list: (PickOption & Target)[] = [];
-    for (const g of groups ?? []) if (!g.archivedAt && canWrite(g)) list.push({ key: g.id, groupId: g.id, memberId: null, label: g.name, detail: plural(activeMembers(g).length, 'person', 'people'), section: 'Groups', left: <IconTile icon={groupIcon[g.type]} color={g.color} size={36} /> });
+    for (const g of groups ?? []) if (!g.archivedAt && canWrite(g)) list.push({ key: g.id, groupId: g.id, memberId: null, label: g.name, detail: plural(activeMembers(g).length, 'person', 'people'), section: t('Groups'), left: <IconTile icon={groupIcon[g.type]} color={g.color} size={36} /> });
     for (const p of people ?? []) {
       const place = p.places.find((x) => x.member.userId);
-      if (p.directGroupId) list.push({ key: p.directGroupId, groupId: p.directGroupId, memberId: null, label: p.name, detail: t('Just the two of you'), section: 'Friends', left: <Avatar name={p.name} id={p.key} size={36} /> });
-      else if (place) list.push({ key: p.key, groupId: null, memberId: place.member.id, label: p.name, detail: t('Just the two of you'), section: 'Friends', left: <Avatar name={p.name} id={p.key} size={36} /> });
+      if (p.directGroupId) list.push({ key: p.directGroupId, groupId: p.directGroupId, memberId: null, label: p.name, detail: t('Just the two of you'), section: t('Friends'), left: <Avatar name={p.name} id={p.key} size={36} /> });
+      else if (place) list.push({ key: p.key, groupId: null, memberId: place.member.id, label: p.name, detail: t('Just the two of you'), section: t('Friends'), left: <Avatar name={p.name} id={p.key} size={36} /> });
     }
     return list;
   }, [groups, people]);

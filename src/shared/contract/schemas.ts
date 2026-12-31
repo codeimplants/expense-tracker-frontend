@@ -267,6 +267,8 @@ export const zSaveFriend = z.object({
   name: zName, email: z.email().nullable(), phone: zOptionalText(30), upiId: zUpiId.nullable(), baseVersion,
   /** Only read when the friend is created. */
   directGroupId: zId.optional(), currency: zCurrency.optional(),
+  /** The two people in the balance that comes with a new friend. A device that is offline needs them to add expenses at once. */
+  myMemberId: zId.optional(), memberId: zId.optional(),
 });
 export const zSaveProfile = z.object({
   name: zName, defaultCurrency: zCurrency, locale: z.string().max(20), timezone: zTimezone, upiId: zUpiId.nullable(),

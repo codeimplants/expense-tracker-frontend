@@ -1,4 +1,6 @@
 import type { Session } from '@app/contract';
+import { t } from '@/i18n';
+import { fromServer } from '@/i18n/server';
 import { platform } from './platform';
 import { Store } from './store';
 
@@ -18,7 +20,7 @@ export class OfflineError extends Error {
 export const isOffline = (e: unknown): boolean => e instanceof OfflineError;
 /** What to tell the user. A reply that doesn't have the expected shape (a `ZodError`) means the app and the server don't match. */
 export const messageOf = (e: unknown): string =>
-  !(e instanceof Error) ? 'Something went wrong. Try again.' : 'issues' in e ? 'The app couldn’t read the server’s answer. Reload or update the app, then try again.' : e.message;
+  !(e instanceof Error) ? t('Something went wrong. Try again.') : 'issues' in e ? t('The app couldn’t read the server’s answer. Reload or update the app, then try again.') : fromServer(e.message);
 
 let base = '';
 /** Whether the last request was answered. It can be false for a moment, so people are told through `connected`. */

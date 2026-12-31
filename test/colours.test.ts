@@ -17,7 +17,8 @@ describe.each(THEMES.flatMap((name) => (['light', 'dark'] as const).map((mode) =
     pairs.push(['button', c.onBrand, c.brand], ['positive', c.positive, c.positiveSoft], ['negative', c.negative, c.negativeSoft], ['warning', c.warning, c.warningSoft], ['text on warning', c.text, c.warningSoft]);
     expect(low(pairs, 4.5)).toEqual([]);
   });
-  it('has controls that can be seen', () => expect(low([['outline', c.outline, c.surface], ['outline on page', c.outline, c.bg], ['button on page', c.brand, c.bg]], mode === 'light' ? 3 : 2)).toEqual([]));
+  it('has controls that can be seen', () => expect(low([['outline', c.outline, c.surface], ['outline on page', c.outline, c.bg], ['button on page', c.brand, c.bg], ['round button', c.glow[0], c.bg]], mode === 'light' ? 3 : 2)).toEqual([]));
+  it('has a plus that can be seen on its round button', () => expect(low(c.glow.map((g, i) => [`end ${i}`, c.onBrand, g]), 3)).toEqual([]));
   it('ends its fade in the page', () => expect(c.fade[3]).toBe(c.bg));
 });
 it('keeps money the same in every colour', () => {

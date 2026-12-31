@@ -8,6 +8,11 @@ import { PasswordField } from '@/components/password';
 import { Section } from '@/components/rows-people';
 import { t } from '@/i18n';
 
+/** The server names browsers in English, such as “Chrome on Windows”. */
+const deviceName = (label: string): string => {
+  const [, browser, system] = /^(Edge|Opera|Firefox|Chrome|Safari|Browser) on (\w+)$/.exec(label) ?? [];
+  return browser && system ? t('{browser} on {system}', { browser: browser === 'Browser' ? t('Browser') : browser, system }) : label === 'Browser' ? t('Browser') : label;
+};
 export default function Security() {
   const c = useColors();
   const { profile } = useSession();
@@ -33,7 +38,7 @@ export default function Security() {
       {profile.phone ? <Button kind="plain" small label={t('Remove phone number')} disabled={busy} onPress={() => void drop()} /> : null}
       <Section title={t('Signed-in devices')} />
       {devices.data ? (
-        <List>{devices.data.map((d) => <ListRow key={d.id} left={<Icon name={/android|iphone|ipad|ios/i.test(d.label) ? 'phone' : 'computer'} color={c.textMuted} />} title={d.label} subtitle={d.current ? t('This device') : t('Last used {x}', { x: timeText(d.lastUsedAt).toLowerCase() })} {...(d.current ? {} : { right: <Button kind="plain" small label={t('Sign out')} disabled={busy} onPress={() => void end(d.id, d.label)} /> })} />)}</List>
+        <List>{devices.data.map((d) => <ListRow key={d.id} left={<Icon name={/android|iphone|ipad|ios/i.test(d.label) ? 'phone' : 'computer'} color={c.textMuted} />} title={deviceName(d.label)} subtitle={d.current ? t('This device') : t('Last used {x}', { x: timeText(d.lastUsedAt).toLowerCase() })} {...(d.current ? {} : { right: <Button kind="plain" small label={t('Sign out')} disabled={busy} onPress={() => void end(d.id, d.label)} /> })} />)}</List>
       ) : devices.error ? <Banner icon="offline" tone="warning">{t('Connect to the internet to see your devices.')}</Banner> : <Loading rows={2} />}
       {others.length ? <Button kind="secondary" label={t('Sign out everywhere else')} busy={busy} onPress={() => void confirm({ title: t('Sign out everywhere else?'), body: t('Every other phone and browser has to sign in again.'), confirm: t('Sign out everywhere else'), danger: true }).then((yes) => { if (yes) void run(async () => { await endOtherDevices(); toast(t('Signed out everywhere else.')); }); })} /> : null}
       <PasswordSheet open={sheet === 'password'} onClose={() => setSheet(null)} />
@@ -95,7 +100,7 @@ function PhoneSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   };
   return (
     <Sheet open={open} onClose={close} title={profile?.phone ? t('Change phone number') : t('Add a phone number')}>
-      {sent ? <CodeEntry sent={sent.otp} to={sent.to} action="Confirm" onCode={async (code) => { await confirmPhone(sent.otp.challengeId, code); close(); toast(t('Phone number saved.')); }} onResend={() => send(sent.to)} /> : (
+      {sent ? <CodeEntry sent={sent.otp} to={sent.to} action={t('Confirm')} onCode={async (code) => { await confirmPhone(sent.otp.challengeId, code); close(); toast(t('Phone number saved.')); }} onResend={() => send(sent.to)} /> : (
         <>
           <Text tone="textMuted">{t('You can then sign in with a code sent to this number.')}</Text>
           <Field label={t('Phone number')} value={phone} onChangeText={(t) => { setPhone(t); setError(null); }} inputMode="tel" autoComplete="tel" placeholder="98765 43210" onSubmitEditing={() => void go()} />

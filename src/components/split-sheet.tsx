@@ -83,11 +83,11 @@ export function SplitSheet({ open, onClose, form, set, group, result, saveDefaul
         </Row>
         {result.offerEqual ? <View style={{ paddingHorizontal: 16, paddingBottom: 6 }}><Banner icon="people" action={{ label: t('Split equally'), onPress: () => set({ split: 'equal', included: Object.keys(form.text.percent).filter((id) => form.text.percent[id]?.trim()) }) }}>{t('These don’t quite reach 100%.')}</Banner></View> : null}
         {split === 'itemized' ? <Items form={form} set={set} group={group} result={result} tools={tools} /> : <View style={{ paddingHorizontal: 16 }}><List>{people.map((m) => {
-          const name = m.id === group.myMemberId ? 'You' : m.name;
+          const name = m.id === group.myMemberId ? t('You') : m.name;
           const on = form.included.includes(m.id);
           if (split === 'equal') return <Person key={m.id} g={group} id={m.id} name={name} checked={on} onPress={() => toggle(m.id)} right={on ? amount(m.id) : ''} />;
           const value = form.text[split][m.id] ?? '';
-          const input = <Input aria-label={`${name}: ${split === 'percent' ? t('percent') : split === 'shares' ? t('shares') : split === 'adjustment' ? t('adjustment') : t('amount')}`} value={value} onChangeText={(v) => type(m.id, v)} keyboardType={split === 'adjustment' ? decimal : 'decimal-pad'} placeholder={split === 'adjustment' ? '+0' : '0'} style={[small, { width: split === 'shares' ? 72 : 108 }]} selectTextOnFocus />;
+          const input = <Input aria-label={`${name}: ${split === 'percent' ? t('percent') : split === 'shares' ? t('shares') : split === 'adjustment' ? t('adjustment') : t('amount')}`} value={value} onChangeText={(v) => type(m.id, v)} keyboardType={split === 'adjustment' ? decimal : 'decimal-pad'} number={split === 'adjustment' ? 'signed' : split === 'exact' ? 'sum' : 'decimal'} placeholder={split === 'adjustment' ? '+0' : '0'} style={[small, { width: split === 'shares' ? 72 : 108 }]} selectTextOnFocus />;
           if (split === 'adjustment') return <Person key={m.id} g={group} id={m.id} name={name} checked={on} onPress={() => toggle(m.id)} right={on ? amount(m.id) : t('Not included')}>{on ? input : <View />}</Person>;
           if (split === 'exact') return <Person key={m.id} g={group} id={m.id} name={name} right={form.filled.includes(m.id) ? t('Shares the rest') : form.extras.some((x) => x.amount.trim()) ? amount(m.id) : ''}>{input}</Person>;
           if (split === 'percent') return <Person key={m.id} g={group} id={m.id} name={name} right={amount(m.id)}><Row gap={6}>{input}<Text tone="textMuted">%</Text></Row></Person>;
@@ -107,7 +107,7 @@ export function SplitSheet({ open, onClose, form, set, group, result, saveDefaul
 function Extras({ form, set }: { form: ExpenseForm; set: Patch }) {
   const c = useColors();
   const edit = (kind: ExtraDraft['kind'], patch: Partial<ExtraDraft>) => set({ extras: form.extras.map((x) => (x.kind === kind ? { ...x, ...patch } : x)) });
-  const names = { tip: 'Tip', tax: 'Tax' } as const;
+  const names = { tip: t('Tip'), tax: t('Tax') };
   const base = readAmount(form.amount, form.currency);
   return (
     <Panel style={{ marginHorizontal: 16, marginTop: 14, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 22, backgroundColor: c.surface, gap: 10, borderWidth: 1, borderColor: c.edge }}>
@@ -115,11 +115,11 @@ function Extras({ form, set }: { form: ExpenseForm; set: Patch }) {
         <View key={x.kind} style={{ gap: 6 }}>
           <Row gap={6}>
             <Text variant="strong" style={{ flex: 1 }}>{names[x.kind]}</Text>
-            <Input aria-label={t('{x} amount', { x: names[x.kind] })} value={x.amount} onChangeText={(amount) => edit(x.kind, { amount })} keyboardType="decimal-pad" placeholder="0" style={[small, { width: 108 }]} />
-            <IconButton name="close" label={t('Remove {kind}', { kind: x.kind })} onPress={() => set({ extras: form.extras.filter((y) => y.kind !== x.kind) })} />
+            <Input aria-label={t('{x} amount', { x: names[x.kind] })} value={x.amount} onChangeText={(amount) => edit(x.kind, { amount })} keyboardType="decimal-pad" number="sum" placeholder="0" style={[small, { width: 108 }]} />
+            <IconButton name="close" label={t('Remove {kind}', { kind: t(x.kind) })} onPress={() => set({ extras: form.extras.filter((y) => y.kind !== x.kind) })} />
           </Row>
           <Row gap={8} wrap>
-            <View style={{ flex: 1 }}><Segments label={t('How to share the {kind}', { kind: x.kind })} value={x.mode} onChange={(mode) => edit(x.kind, { mode })} options={[{ key: 'proportional', label: t('By what each spent') }, { key: 'even', label: t('Equally') }]} /></View>
+            <View style={{ flex: 1 }}><Segments label={t('How to share the {kind}', { kind: t(x.kind) })} value={x.mode} onChange={(mode) => edit(x.kind, { mode })} options={[{ key: 'proportional', label: t('By what each spent') }, { key: 'even', label: t('Equally') }]} /></View>
           </Row>
         </View>
       ))}
@@ -147,12 +147,12 @@ function Items({ form, set, group, result, tools }: { form: ExpenseForm; set: Pa
     <Stack gap={12} style={{ paddingHorizontal: 16 }}>
       {tools}
       {form.items.map((i, n) => {
-        const label = i.name || (i.kind === 'item' ? `item ${n + 1}` : i.kind);
+        const label = i.name || (i.kind === 'item' ? t('item {n}', { n: n + 1 }) : t(i.kind));
         return (
           <Panel key={i.id} testID="item" style={{ borderRadius: 20, padding: 12, gap: 10, backgroundColor: c.surface, borderWidth: 1, borderColor: c.edge }}>
             <Row gap={6}>
               {i.kind === 'item' ? <Input aria-label={t('Name of {label}', { label })} value={i.name} onChangeText={(name) => edit(i.id, { name })} placeholder={t('What was it?')} style={[small, { flex: 1, textAlign: 'left' }]} /> : <Text variant="strong" style={{ flex: 1 }}>{cap(i.kind)}</Text>}
-              <Input aria-label={t('Amount of {label}', { label })} value={i.amount} onChangeText={(amount) => edit(i.id, { amount })} keyboardType="decimal-pad" placeholder="0" style={[small, { width: 96 }]} />
+              <Input aria-label={t('Amount of {label}', { label })} value={i.amount} onChangeText={(amount) => edit(i.id, { amount })} keyboardType="decimal-pad" number="sum" placeholder="0" style={[small, { width: 96 }]} />
               <IconButton name="close" label={t('Remove {label}', { label })} onPress={() => set({ items: form.items.filter((x) => x.id !== i.id) })} />
             </Row>
             {i.kind === 'item' ? (
@@ -170,7 +170,7 @@ function Items({ form, set, group, result, tools }: { form: ExpenseForm; set: Pa
       })}
       <Row wrap gap={4}>
         <Button kind="secondary" small icon="plus" label={t('Add item')} onPress={() => add('item')} />
-        {extras.map((k) => <Button key={k} kind="plain" small label={t('Add {k}', { k })} onPress={() => add(k)} />)}
+        {extras.map((k) => <Button key={k} kind="plain" small label={t('Add {k}', { k: t(k) })} onPress={() => add(k)} />)}
       </Row>
       {mismatch ? <Banner icon="alert" tone="warning" action={{ label: t('Use this'), onPress: () => set({ amount: '' }) }}>{t('The items add up to {amount}.', { amount: formatMoney(result.itemsTotal, form.currency) })}</Banner> : null}
       {result.shares ? <Card style={{ gap: 6 }}><Text variant="heading">{t('Each person pays')}</Text>{[...result.shares].map(([id, v]) => <Row key={id} style={{ justifyContent: 'space-between', minHeight: 28 }}><Text>{cap(nameIn(group, id))}</Text><Text variant="strong" style={tabular}>{formatMoney(v, form.currency)}</Text></Row>)}</Card> : null}
@@ -184,15 +184,15 @@ export function PayerSheet({ open, onClose, form, set, group, result }: { open: 
   const chosen = Object.keys(form.payers)[0];
   const people = [...activeMembers(group), ...group.members.filter((m) => !m.active && form.payers[m.id] !== undefined)];
   const state = result.total === null ? t('Enter the total first.') : result.payersLeft?.text ?? (result.problem?.field === 'payers' ? t(result.problem.message) : t('Adds up to {amount}', { amount: formatMoney(result.total, form.currency) }));
-  const got = form.kind === 'income' ? 'received' : 'paid';
+  const income = form.kind === 'income';
   const setSeveral = (on: boolean) => set({ severalPayers: on, payers: on ? { [chosen ?? group.myMemberId]: form.amount.trim() } : { [chosen ?? group.myMemberId]: '' } });
   return (
     <Sheet open={open} onClose={onClose} title={form.kind === 'income' ? t('Who received it?') : t('Who paid?')} footer={several ? <Stack gap={10}><Sum tone={result.total === null ? 'textMuted' : result.payersLeft || result.problem?.field === 'payers' ? 'negative' : 'positive'}>{state}</Sum><Button label={t('Done')} onPress={onClose} /></Stack> : null}>
-      <Segments label={t('How many people {got}', { got })} value={several ? 'several' : 'one'} onChange={(v) => setSeveral(v === 'several')} options={[{ key: 'one', label: t('One person') }, { key: 'several', label: t('Several people') }]} />
+      <Segments label={income ? t('How many people received it') : t('How many people paid')} value={several ? 'several' : 'one'} onChange={(v) => setSeveral(v === 'several')} options={[{ key: 'one', label: t('One person') }, { key: 'several', label: t('Several people') }]} />
       <List>
         {people.map((m) => {
-          const name = m.id === group.myMemberId ? 'You' : m.name;
-          if (several) return <Person key={m.id} g={group} id={m.id} name={name}><Input aria-label={`${name} ${got}`} value={form.payers[m.id] ?? ''} onChangeText={(v) => set({ payers: { ...form.payers, [m.id]: v } })} keyboardType="decimal-pad" placeholder="0" style={[small, { width: 116 }]} /></Person>;
+          const name = m.id === group.myMemberId ? t('You') : m.name;
+          if (several) return <Person key={m.id} g={group} id={m.id} name={name}><Input aria-label={t(income ? '{name} received' : '{name} paid', { name })} value={form.payers[m.id] ?? ''} onChangeText={(v) => set({ payers: { ...form.payers, [m.id]: v } })} keyboardType="decimal-pad" number="sum" placeholder="0" style={[small, { width: 116 }]} /></Person>;
           return (
             <Pressable key={m.id} role="radio" aria-checked={chosen === m.id} aria-label={name} onPress={() => { set({ payers: { [m.id]: '' } }); onClose(); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 14, backgroundColor: pressed ? c.accentSoft : 'transparent' })}>
               <Face g={group} id={m.id} size={40} /><Text variant="strong" style={{ flex: 1 }} numberOfLines={1}>{name}</Text>{chosen === m.id ? <Tick checked /> : null}

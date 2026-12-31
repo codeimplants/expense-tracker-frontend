@@ -7,7 +7,7 @@ import { Redirect, useLocalSearchParams } from '@app/nav';
 import { useState } from 'react';
 import { Gate, Page, useAction, useBack, useFresh } from '@/components/page';
 import { UpiPay } from '@/components/upi';
-import { abs, canWrite } from '@/components/words';
+import { abs, canWrite, keptWords } from '@/components/words';
 import { t } from '@/i18n';
 
 export default function SettleFriend() {
@@ -45,7 +45,7 @@ function Everything({ person: p }: { person: Person }) {
       throw new Error(r.message ?? t('That could not be saved.'));
     }
     const text = chosen.length === lines.length ? t('You and {name} are settled up.', { name: p.name }) : t('Recorded.');
-    if (r.state === 'waiting') toast(t('{text} Waiting to sync.', { text }));
+    if (r.state === 'waiting') toast(keptWords());
     else {
       toast({ text, action: { label: t('Undo'), onPress: () => void undoBatch(batchId).then(() => toast(t('Undone. The balances are back.')), (e: unknown) => toast({ text: messageOf(e), icon: 'alert' })) } });
       wentWell();
@@ -64,7 +64,7 @@ function Everything({ person: p }: { person: Person }) {
       })}</List>
       <Row><DateField label={t('Date')} value={date} onChange={setDate} /></Row>
       <Text variant="small" tone="textMuted">{t('This only notes the payments. No money moves here. To record only part of a balance, open that group and use Settle up there.')}</Text>
-      {inr !== 0n ? <UpiPay receiving={inr > 0n} upiId={inr > 0n ? profile?.upiId ?? null : p.upiId} name={inr > 0n ? profile?.name ?? 'You' : p.name} amountMinor={abs(inr)} note="Shared expenses" onPaid={save} /> : null}
+      {inr !== 0n ? <UpiPay receiving={inr > 0n} upiId={inr > 0n ? profile?.upiId ?? null : p.upiId} name={inr > 0n ? profile?.name ?? t('You') : p.name} amountMinor={abs(inr)} note="Shared expenses" onPaid={save} /> : null}
     </Page>
   );
 }

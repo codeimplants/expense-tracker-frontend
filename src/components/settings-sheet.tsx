@@ -1,4 +1,4 @@
-import { signOut, useDeviceSetting, useQueue, useSession, waitingChanges } from '@app/data';
+import { signOut, useDeviceSetting, useWaiting, useSession, waitingChanges } from '@app/data';
 import { Store, useStore } from '@app/data/store';
 import { useRouter, type Href } from '@app/nav';
 import { checkForUpdate, useHelp } from '@app/sdk';
@@ -81,7 +81,7 @@ export function SettingsSheet() {
   const router = useRouter();
   const { toast } = useOverlays();
   const { profile } = useSession();
-  const waiting = useQueue().length;
+  const waiting = useWaiting().length;
   const lock = useLockSetting();
   const languages = useStore(choosing);
   const help = useHelp(profile?.userId ?? null);

@@ -10,6 +10,7 @@ import { connected, isOffline, online, request } from './http';
 import { overlay, synced, withQueued, type OverviewWire } from './overlay';
 import { addUp, mainFirst, myBalances, peopleFrom, type CurrencyAmount, type Person } from './people';
 import { lateChanges, QUIET } from './late';
+import { applyListOps, applyOps, isQuiet, isUnsent, withReceipts, type ListKind } from './ops';
 import type { QueuedChange } from './queue';
 import { searchLocal } from './search';
 import { useSession } from './session';
@@ -46,9 +47,14 @@ const query = (o: Record<string, string | null | undefined>): string => {
 
 /** False once the connection has been gone for a few seconds, so a short gap goes unnoticed. */
 export const useOnline = (): boolean => useStore(connected);
-export const useQueue = (): readonly QueuedChange[] => useStore(queue.items);
-export function useLateChanges(): readonly QueuedChange[] {
+const useQueue = (): readonly QueuedChange[] => useStore(queue.items);
+/** What waits on this device, without the small things nobody needs to hear about. */
+export function useWaiting(): readonly QueuedChange[] {
   const all = useQueue();
+  return useMemo(() => all.filter((c) => !isQuiet(c)), [all]);
+}
+export function useLateChanges(): readonly QueuedChange[] {
+  const all = useWaiting();
   const isOnline = useOnline();
   const [now, setNow] = useState(() => Date.now());
   const late = lateChanges(all, isOnline, now);
@@ -106,6 +112,18 @@ const expensesQuery = (groupId: string, filter: ExpenseFilter = {}) => ({
   getNextPageParam: (last: RawPage) => last.next ?? undefined,
 });
 
+/** A list with the changes that still wait on this device. */
+function useListed<T>(kind: ListKind, key: string, under: string, path: string, decode: (d: unknown) => T, enabled = true): Loaded<T> {
+  const changes = useQueue();
+  const { profile } = useSession();
+  // The server has never heard of it, so there is nothing to ask for yet.
+  const unsent = isUnsent(changes, under);
+  const q = useQuery({ queryKey: [key, under], queryFn: () => request('GET', path), enabled: enabled && !unsent });
+  const raw = q.data;
+  const data = useMemo(() => (raw === undefined && !unsent ? undefined : decode(applyListOps((raw as unknown[] | undefined) ?? [], changes, kind, under, profile))), [raw, unsent, changes, kind, under, profile, decode]);
+  return loaded(q, data);
+}
+
 const stateOf = (changes: readonly QueuedChange[], groupId: string): SyncState => {
   const mine = changes.filter((c) => c.groupIds.includes(groupId));
   return mine.some((c) => c.status === 'failed') ? 'failed' : mine.length ? 'waiting' : 'synced';
@@ -124,10 +142,12 @@ export interface Everything {
 const Overview = createContext<Loaded<Everything>>({ data: undefined, loading: true, error: null, refreshing: false, refetch: () => {} });
 /** Groups, balances and friends are worked out once here, and every screen reads the result. */
 export function OverviewProvider({ children }: { children: ReactNode }) {
-  const signedIn = useSession().status === 'signedIn';
+  const { status, profile } = useSession();
+  const signedIn = status === 'signedIn';
   const q = useQuery({ queryKey: ['overview'], queryFn: () => request<OverviewWire>('GET', '/v1/overview'), enabled: signedIn });
   const changes = useQueue();
-  const raw = q.data;
+  const saved = q.data;
+  const raw = useMemo(() => saved && applyOps(saved, changes, profile), [saved, changes, profile]);
   const data = useMemo(() => raw && {
     friends: raw.friends.map(toFriend),
     groups: raw.groups.map((w): Synced<Group> => {
@@ -203,14 +223,15 @@ export type ExpenseFilter = { kind?: 'expense' | 'income' | 'transfer'; memberId
 /** A group's expenses, newest first, a page at a time. */
 export function useExpenses(groupId: string, filter: ExpenseFilter = {}): LoadedList<Synced<Expense>> {
   const { kind, memberId } = filter;
-  const q = useInfiniteQuery({ ...expensesQuery(groupId, { ...(kind ? { kind } : {}), ...(memberId ? { memberId } : {}) }), enabled: groupId !== '' });
   const changes = useQueue();
+  const unsent = isUnsent(changes, groupId);
+  const q = useInfiniteQuery({ ...expensesQuery(groupId, { ...(kind ? { kind } : {}), ...(memberId ? { memberId } : {}) }), enabled: groupId !== '' && !unsent });
   const timezone = useGroup(groupId).data?.timezone;
   const data = useMemo(() => {
-    if (!q.data) return undefined;
-    const rows = overlay(q.data.pages.flatMap((p) => p.expenses.map(toExpense)), changes, groupId, timezone);
+    if (!q.data && !unsent) return undefined;
+    const rows = overlay((q.data?.pages ?? []).flatMap((p) => p.expenses.map(toExpense)), changes, groupId, timezone);
     return kind || memberId ? rows.filter((e) => (!kind || e.kind === kind) && (!memberId || [...e.payers, ...e.shares].some((l) => l.memberId === memberId))) : rows;
-  }, [q.data, changes, groupId, timezone, kind, memberId]);
+  }, [q.data, unsent, changes, groupId, timezone, kind, memberId]);
   return loadedList(q, data);
 }
 export interface Latest {
@@ -243,7 +264,10 @@ export function useExpense(id: string): Loaded<Synced<Expense>> {
     const groupId = server?.groupId ?? changes.find((c) => c.expenseIds.includes(id))?.saves.find((s) => s.id === id)?.groupId;
     if (!groupId) return undefined;
     const row = overlay(server && !server.deletedAt ? [server] : [], changes, groupId).find((e) => e.id === id);
-    if (row) return row;
+    if (row) {
+      const attachmentIds = withReceipts(row.attachmentIds, changes, id);
+      return attachmentIds.join() === row.attachmentIds.join() ? row : { ...row, attachmentIds };
+    }
     if (!server) return undefined;
     const waiting = changes.some((c) => c.type === 'delete' && c.expenseIds.includes(id) && c.status === 'waiting');
     return { ...server, deletedAt: server.deletedAt ?? new Date().toISOString(), syncState: waiting ? 'waiting' as const : 'synced' as const };
@@ -284,9 +308,9 @@ export function useNotifications(): LoadedList<ReturnType<typeof zNotifications.
   const pages = useMemo(() => q.data?.pages.map((p) => zNotifications.parse(p)), [q.data]);
   return { ...loadedList(q, pages?.flatMap((p) => p.notifications)), unread: pages?.[0]?.unread ?? 0 };
 }
-export const useComments = (expenseId: string, enabled = true) => useGet(['comments', expenseId], `/v1/expenses/${expenseId}/comments`, list.comments, { enabled });
-export const useNotes = (groupId: string) => useGet(['notes', groupId], `/v1/groups/${groupId}/notes`, list.notes);
-export const useRecurring = (groupId: string) => useGet(['recurring', groupId], `/v1/groups/${groupId}/recurring`, list.recurring);
+export const useComments = (expenseId: string, enabled = true) => useListed('comment', 'comments', expenseId, `/v1/expenses/${expenseId}/comments`, list.comments, enabled);
+export const useNotes = (groupId: string) => useListed('note', 'notes', groupId, `/v1/groups/${groupId}/notes`, list.notes);
+export const useRecurring = (groupId: string) => useListed('recurring', 'recurring', groupId, `/v1/groups/${groupId}/recurring`, list.recurring);
 export const useInvites = (groupId: string) => useGet(['invites', groupId], `/v1/groups/${groupId}/invites`, list.invites);
 export const useJoinPreview = (code: string) => useGet(['join-code', code], `/v1/join-codes/${encodeURIComponent(code)}`, joinPreview, { enabled: !!code });
 /** For admins: the people waiting to be let into a group. */

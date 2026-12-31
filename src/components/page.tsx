@@ -19,7 +19,7 @@ export function SyncNotice() {
   const waiting = queue.length - failed;
   const review = { label: t('Review'), onPress: () => router.push('/sync') };
   if (failed) return <Banner icon="alert" tone="negative" action={review}>{t('{count} could not be saved.', { count: plural(failed, 'change') })}</Banner>;
-  if (!online) return <Banner icon="offline" tone="warning" {...(waiting ? { action: review } : {})}>{waiting ? t('No connection. {count} waiting to sync.', { count: plural(waiting, 'change') }) : t('No connection. Showing what this device has saved.')}</Banner>;
+  if (!online) return <Banner icon="offline" tone="warning" {...(waiting ? { action: review } : {})}>{waiting ? t('You’re offline. {count} will sync once you’re online.', { count: plural(waiting, 'change') }) : t('You’re offline. You can keep working, and your changes will sync once you’re online.')}</Banner>;
   if (waiting) return <Banner icon="clock" tone="warning" action={review}>{t('{count} waiting to sync.', { count: plural(waiting, 'change') })}</Banner>;
   return null;
 }
@@ -58,7 +58,7 @@ export function Gate<T>({ of, children, rows, compact }: { of: Loaded<T>; childr
   // During a short gap the page keeps loading. It is asked for again as soon as there is an answer.
   if (of.error && !(offline && online)) {
     return (
-      <Empty icon={offline ? 'offline' : 'alert'} title={offline ? t('Not on this device yet') : t('This didn’t load')} body={offline ? t('Connect to the internet to load this. After that it stays readable offline.') : of.error.message}>
+      <Empty icon={offline ? 'offline' : 'alert'} title={offline ? t('Not on this device yet') : t('This didn’t load')} body={offline ? t('Connect to the internet to load this. After that it stays readable offline.') : messageOf(of.error)}>
         <Button kind="secondary" icon="refresh" label={t('Try again')} onPress={of.refetch} />
       </Empty>
     );

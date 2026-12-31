@@ -1,5 +1,5 @@
 import { APP_NAME } from '@app/contract';
-import { useQueue, useServerConfig, useSession } from '@app/data';
+import { useWaiting, useServerConfig, useSession } from '@app/data';
 import { CURRENCIES } from '@app/money';
 import { useRouter } from '@app/nav';
 import { appInfo, checkForUpdate, useHelp } from '@app/sdk';
@@ -19,7 +19,7 @@ export default function Account() {
   const { profile } = useSession();
   const lock = useLockSetting();
   const config = useServerConfig().data;
-  const queue = useQueue();
+  const queue = useWaiting();
   const { toast } = useOverlays();
   const [, run] = useAction();
   const [languages, setLanguages] = useState(false);

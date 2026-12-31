@@ -73,7 +73,7 @@ function Review({ g, file, data, again }: { g: Group; file: string; data: Parsed
     <Stack>
       <Text tone="textMuted">{file}</Text>
       <Section title={t('Who is who?')} />
-      {data.people.map((p, i) => <SelectButton key={p + i} label={p} value={who[i] ? members.find((m) => m.id === who[i])?.name ?? p : `Add ${p} as a new person`} icon={who[i] ? 'person' : 'add-person'} onPress={() => setAsking(i)} />)}
+      {data.people.map((p, i) => <SelectButton key={p + i} label={p} value={who[i] ? members.find((m) => m.id === who[i])?.name ?? p : t('Add {name} as a new person', { name: p })} icon={who[i] ? 'person' : 'add-person'} onPress={() => setAsking(i)} />)}
       {foreign.length ? (
         <>
           <Section title={t('Rates')} />

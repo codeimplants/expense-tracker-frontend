@@ -2,7 +2,7 @@ import { uuidv7, type Group } from '@app/contract';
 import { discardChange, messageOf, recordTransfer, undoBatch, useBalances, useDebts } from '@app/data';
 import { formatMoney, type CurrencyDebt } from '@app/money';
 import { useRouter } from '@app/nav';
-import { Button, List, percent, tabular, Text, today, Track, useColors, useOverlays } from '@app/ui';
+import { Button, List, percent, tabular, Text, today, Track, useColors, useOverlays, SwipeButton, useWide } from '@app/ui';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { t } from '@/i18n';
@@ -11,7 +11,7 @@ import { useAction } from './page';
 import { PayArrow } from './pay-arrow';
 import { PaymentSheet } from './payment-sheet';
 import { Section } from './rows-people';
-import { abs, activeMembers, canWrite, cap, nameIn } from './words';
+import { abs, activeMembers, canWrite, cap, keptWords, nameIn } from './words';
 
 const keyOf = (d: CurrencyDebt) => `${d.from}${d.to}${d.currency}`;
 /** Who pays whom, then where everyone stands. Choosing a payment opens it with the amount filled in. */
@@ -21,6 +21,7 @@ export function GroupBalances({ group: g }: { group: Group }) {
   const balances = useBalances(g.id).data ?? [];
   const debts = useDebts(g.id).data ?? [];
   const { confirm, toast } = useOverlays();
+  const wide = useWide();
   const [busy, run] = useAction();
   const [paying, setPaying] = useState<CurrencyDebt | null>(null);
   const write = canWrite(g);
@@ -30,7 +31,8 @@ export function GroupBalances({ group: g }: { group: Group }) {
   const largest = new Map<string, bigint>();
   for (const b of lines) largest.set(b.currency, abs(b.amountMinor) > (largest.get(b.currency) ?? 0n) ? abs(b.amountMinor) : largest.get(b.currency)!);
   const settleAll = async () => {
-    if (!(await confirm({ title: t('Settle everyone at once?'), body: t('This notes every payment in the list as made today. No money moves. You can undo it right after.'), confirm: t('Record them all') }))) return;
+    // Swiping is the confirmation. With a mouse it is an ordinary button, so that one asks first.
+    if (wide && !(await confirm({ title: t('Settle everyone at once?'), body: t('This notes every payment in the list as made today. No money moves. You can undo it right after.'), confirm: t('Record them all') }))) return;
     await run(async () => {
       const batchId = uuidv7();
       const r = await recordTransfer(debts.map((d) => ({ batchId, groupId: g.id, from: d.from, to: d.to, amountMinor: d.amountMinor, currency: d.currency, occurredOn: today() })));
@@ -38,7 +40,7 @@ export function GroupBalances({ group: g }: { group: Group }) {
         await discardChange(r.changeId);
         throw new Error(r.message ?? t('That could not be saved.'));
       }
-      if (r.state === 'waiting') return toast(t('Saved on this device. Waiting to sync.'));
+      if (r.state === 'waiting') return toast(keptWords());
       toast({ text: t('Everyone is settled up.'), action: { label: t('Undo'), onPress: () => void undoBatch(batchId).then(() => toast(t('Undone. The balances are back.')), (e: unknown) => toast({ text: messageOf(e), icon: 'alert' })) } });
     });
   };
@@ -59,7 +61,7 @@ export function GroupBalances({ group: g }: { group: Group }) {
             );
           })}</List>
           {write ? <Text variant="small" tone="textMuted" center>{t('Choose a payment to record it')}</Text> : null}
-          {write && debts.length > 1 ? <Button kind="secondary" icon="check-all" label={t('Settle everyone at once')} busy={busy} onPress={() => void settleAll()} /> : null}
+          {write && debts.length > 1 ? <View style={{ gap: 8 }}><SwipeButton label={t('Settle everyone at once')} busy={busy} onDone={() => void settleAll()} />{wide ? null : <Text variant="small" tone="textMuted" center>{t('This notes every payment in the list as made today. No money moves. You can undo it right after.')}</Text>}</View> : null}
         </>
       ) : <List>{[<View key="done" style={{ padding: 20 }}><Text tone="textMuted" center>{t('Everyone is settled up.')}</Text></View>]}</List>}
       <Section title={t('Where everyone stands')} />

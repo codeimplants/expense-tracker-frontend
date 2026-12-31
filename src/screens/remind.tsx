@@ -24,7 +24,7 @@ function Form({ g, member }: { g: Group; member: string }) {
   const [busy, run] = useAction();
   const m = g.members.find((x) => x.id === member);
   const owed = g.debts.filter((d) => d.from === member && d.to === g.myMemberId).map((d) => formatMoney(d.amountMinor, d.currency)).join(' and ');
-  const [text, setText] = useState(`Hi ${m?.name.split(' ')[0] ?? ''}, a quick reminder that ${owed} is still open${g.hidden ? '' : ` from ${g.name}`}. Could you settle it when you get a chance? Thanks!`);
+  const [text, setText] = useState(t(g.hidden ? 'Hi {name}, a quick reminder that {owed} is still open. Could you settle it when you get a chance? Thanks!' : 'Hi {name}, a quick reminder that {owed} is still open from {group}. Could you settle it when you get a chance? Thanks!', { name: m?.name.split(' ')[0], owed, group: g.name }));
   if (!m || !owed) return <Page back={back} title={t('Send a reminder')}><Empty icon="check" title={t('Nothing to remind about')} body={m ? t('{name} doesn’t owe you anything here.', { name: m.name }) : t('That person was not found.')} /></Page>;
   const name = nameIn(g, member);
   const viaEmail = !!config?.email && (!!m.email || !!m.userId);

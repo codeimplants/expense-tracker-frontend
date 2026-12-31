@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useStale } from '@/components/conflict';
 import { Gate, Page, useAction, useBack, useSaveCheck, useUnsavedGuard } from '@/components/page';
 import { Section } from '@/components/rows-people';
-import { activeMembers, ROLE_NAMES } from '@/components/words';
+import { activeMembers, orKept, ROLE_NAMES } from '@/components/words';
 import { Face } from '@/components/face';
 import { t } from '@/i18n';
 
@@ -34,7 +34,7 @@ function AddPeople({ g, back }: { g: Group; back: string }) {
     if (!name.trim()) return setError(t('Enter a name.'));
     void run(async () => {
       await saveMember(g.id, uuidv7(), { ...blank, name: name.trim(), friendId: null });
-      toast(t('{x} added.', { x: name.trim() }));
+      toast(orKept(t('{x} added.', { x: name.trim() })));
       setName('');
     });
   };
@@ -44,7 +44,7 @@ function AddPeople({ g, back }: { g: Group; back: string }) {
       <Button icon="plus" label={t('Add')} busy={busy} onPress={add} />
       {others.length ? <><Section title={t('Your friends')} /><List>{others.map((p) => <ListRow key={p.key} left={<Avatar name={p.name} id={p.key} size={36} />} title={p.name} label={t('Add {name}', { name: p.name })} right={<Text variant="label" tone="accent">{t('Add')}</Text>} onPress={() => void run(async () => {
         await saveMember(g.id, uuidv7(), { ...blank, name: p.name, friendId: p.friend?.id ?? null, sourceMemberId: p.friend ? null : p.places.find((x) => x.member.userId)?.member.id ?? null });
-        toast(t('{name} added.', { name: p.name }));
+        toast(orKept(t('{name} added.', { name: p.name })));
       })} />)}</List></> : null}
       <Section title={t('In the group now')} />
       <List>{inside.map((m) => <ListRow key={m.id} left={<Face g={g} id={m.id} />} title={m.id === g.myMemberId ? t('{name} (you)', { name: m.name }) : m.name} />)}</List>
@@ -76,7 +76,7 @@ function EditMember({ g, m, back }: { g: Group; m: Member; back: string }) {
     if (!(await sure(t('Everyone in the group sees the change.')))) return;
     void run(async () => {
       await saveOver('this person', m.version, (baseVersion) => saveMember(g.id, m.id, { ...body(true), baseVersion }));
-      toast(t('Saved.'));
+      toast(orKept(t('Saved.')));
       leave(goBack);
     });
   };
@@ -84,7 +84,7 @@ function EditMember({ g, m, back }: { g: Group; m: Member; back: string }) {
     if (role === m.role) return;
     if (role === 'owner' && !(await confirm({ title: t('Make {name} an admin?', { name: m.name }), body: t('They can let people in, choose what others can do, and delete the group. You stay an admin too.'), confirm: t('Make admin') }))) return;
     if (role !== 'owner' && !(await sure(undefined, t('Change what {name} can do to “{role}”?', { name: m.name, role: t(ROLE_NAMES[role]) }), t('Change it')))) return;
-    await run(async () => { await setRole(g.id, m.id, role); toast(t('Changed.')); });
+    await run(async () => { await setRole(g.id, m.id, role); toast(orKept(t('Changed.'))); });
   };
   const settle = async () => {
     const pick = await choose({ title: t('{name} still has a balance', { name: m.name }), body: t('Settle it first, then remove them.'), options: [{ key: 'settle', label: t('Settle up'), kind: 'primary' }, { key: 'no', label: t('Not now') }] });
@@ -100,7 +100,7 @@ function EditMember({ g, m, back }: { g: Group; m: Member; back: string }) {
         if (e instanceof ApiFailure && e.code === 'has_debts') return void settle();
         throw e;
       }
-      toast(t('{name} removed.', { name: m.name }));
+      toast(orKept(t('{name} removed.', { name: m.name })));
       leave(goBack);
     });
   };

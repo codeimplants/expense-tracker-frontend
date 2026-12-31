@@ -3,7 +3,7 @@ import { CURRENCIES } from '@app/money';
 import { Button, ErrorText, Field, SelectButton } from '@app/ui';
 import { useRouter } from '@app/nav';
 import { useState } from 'react';
-import { t } from '@/i18n';
+import { currencyName, t } from '@/i18n';
 import { AuthFrame, GoogleButton, useNext, useWay } from '@/components/auth-frame';
 import { PasswordField } from '@/components/password';
 import { usePhoneSignIn } from '@/components/phone-form';
@@ -51,7 +51,7 @@ function ByEmail({ name }: { name: string }) {
     <>
       <Field label={t('Email')} value={email} onChangeText={setEmail} inputMode="email" autoCapitalize="none" autoComplete="email" autoCorrect={false} placeholder="you@example.com" />
       <PasswordField label={t('Password')} value={password} onChangeText={setPassword} help={t('At least 8 characters.')} onSubmit={() => void go()} />
-      <SelectButton label={t('Your usual currency')} value={`${c.name} (${c.symbol})`} onPress={() => setPicking(true)} />
+      <SelectButton label={t('Your usual currency')} value={`${currencyName(c)} (${c.symbol})`} onPress={() => setPicking(true)} />
       {error ? <ErrorText>{error}</ErrorText> : null}
       <Button label={t('Create account')} busy={busy} onPress={() => void go()} />
       <CurrencySheet open={picking} onClose={() => setPicking(false)} value={currency} onPick={setCurrency} first={[currency]} />

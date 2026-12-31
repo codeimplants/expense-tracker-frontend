@@ -1,16 +1,18 @@
-import { zDevice, zOtpSent, zProfile, zServerConfig, type Device, type OtpSent, type Profile, type SaveProfile, type Session } from '@app/contract';
+import { categoryPhrase, zDevice, zOtpSent, zProfile, zServerConfig, type Device, type OtpSent, type Profile, type SaveProfile, type Session } from '@app/contract';
 import { useQuery } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { persister, queryClient, queue } from './client';
 import { ApiFailure, apiBase, dropTokens, isOffline, loadTokens, mayHaveSession, request, signedOutByServer, takeSession } from './http';
+import { perform } from './perform';
 import { startLive, stopLive } from './live';
 import { platform } from './platform';
-import { Store, useStore } from './store';
+import { useStore } from './store';
+import { isQuiet } from './ops';
+import { session, type SessionState } from './who';
 
 type ProfileWire = z.input<typeof zProfile>;
-export type SessionState = { status: 'loading' | 'signedOut'; profile: null } | { status: 'signedIn'; profile: Profile };
+export type { SessionState } from './who';
 const PROFILE = 'profile';
-const session = new Store<SessionState>({ status: 'loading', profile: null });
 export const useSession = (): SessionState => useStore(session);
 export const currentProfile = (): Profile | null => session.get().profile;
 /** For the services that follow who is signed in, such as analytics. */
@@ -19,7 +21,13 @@ export const onSession = (listener: (s: SessionState) => void): (() => void) => 
   return session.subscribe(() => listener(session.get()));
 };
 
-async function remember(p: ProfileWire): Promise<Profile> {
+/** What was changed on this device and has not reached the server stays as it was changed. */
+function withWaiting(p: ProfileWire): ProfileWire {
+  return queue.items.get().reduce((now, { op, status }) => (status !== 'waiting' ? now : op?.kind === 'profile' ? { ...now, ...(op.body as unknown as SaveProfile) }
+    : op?.kind === 'memory' ? { ...now, categoryMemory: { ...now.categoryMemory, [categoryPhrase(String(op.body.description))]: String(op.body.categoryId) } } : now), p);
+}
+async function remember(fromServer: ProfileWire): Promise<Profile> {
+  const p = withWaiting(fromServer);
   const profile = zProfile.parse(p);
   await platform.store.set(PROFILE, JSON.stringify(p));
   session.set({ status: 'signedIn', profile });
@@ -35,6 +43,7 @@ export async function startSession(): Promise<void> {
     const parsed = zProfile.safeParse(JSON.parse(saved));
     if (parsed.success) session.set({ status: 'signedIn', profile: parsed.data });
   }
+  void sweepFiles();
   if (!mayHaveSession()) return forget();
   try {
     await refreshProfile();
@@ -45,11 +54,17 @@ export async function startSession(): Promise<void> {
   }
 }
 
+/** Photos of forms that were never saved. */
+async function sweepFiles(): Promise<void> {
+  const wanted = new Set(queue.items.get().map((c) => c.op?.id));
+  for (const id of await platform.files.list().catch(() => [])) if (!wanted.has(id)) await platform.files.remove(id).catch(() => {});
+}
 async function forget(): Promise<void> {
   stopLive();
   await dropTokens();
   await platform.store.remove(PROFILE);
   await queue.clear();
+  await sweepFiles();
   queryClient.clear();
   await persister.removeClient();
   session.set({ status: 'signedOut', profile: null });
@@ -78,7 +93,7 @@ export const signInWithGoogle = (path: string) => platform.openSignIn(`${apiBase
 export const finishGoogle = async (code: string) => enter(await auth<Session>('google/finish', { code }));
 export const requestPasswordReset = (email: string) => auth('password/forgot', { email: email.trim() });
 export const resetPassword = (token: string, password: string) => auth('password/reset', { token, password });
-export const waitingChanges = (): number => queue.items.get().length;
+export const waitingChanges = (): number => queue.items.get().filter((c) => !isQuiet(c)).length;
 
 export async function signOut(): Promise<void> {
   // Offline, the session ends here and on the server when it expires. Everything saved on this device goes either way.
@@ -87,13 +102,18 @@ export async function signOut(): Promise<void> {
 }
 
 // ---- The account -------------------------------------------------------------
+const savedProfile = async (): Promise<ProfileWire | null> => { const s = await platform.store.get(PROFILE); return s ? (JSON.parse(s) as ProfileWire) : null; };
 export async function saveProfile(p: SaveProfile): Promise<void> {
-  await remember(await request<ProfileWire>('PUT', '/v1/me', { body: p }));
-  void queryClient.invalidateQueries({ queryKey: ['overview'] });
+  const id = currentProfile()?.userId ?? '';
+  const { waiting, answer } = await perform({ kind: 'profile', id, body: { ...p, name: p.name.trim() } });
+  const now = waiting ? await savedProfile() : (answer as ProfileWire);
+  if (now) await remember(now);
 }
 export async function rememberCategory(description: string, categoryId: string): Promise<void> {
-  await request('PUT', '/v1/me/category-memory', { body: { description, categoryId } });
-  await refreshProfile();
+  const { waiting } = await perform({ kind: 'memory', id: currentProfile()?.userId ?? '', body: { description, categoryId } });
+  const saved = waiting ? await savedProfile() : null;
+  if (saved) await remember(saved);
+  else await refreshProfile();
 }
 export async function setPassword(p: { current: string | null; email?: string; password: string }): Promise<void> {
   await request('PUT', '/v1/me/password', { body: { current: p.current, ...(p.email ? { email: p.email.trim() } : {}), password: p.password } });

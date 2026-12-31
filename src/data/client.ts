@@ -1,10 +1,12 @@
 import { setRandomSource, uuidv7, zExpense, type ExpensePageWire, type ExpenseWire, type GroupWire } from '@app/contract';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
-import { connected, online, request } from './http';
+import { ApiFailure, connected, online, request } from './http';
+import { applyOps, applyToList, belongs, callOf, settleOp, type ListKind, type Op } from './ops';
 import { patchOverview, type OverviewWire } from './overlay';
 import { createPersister } from './persist';
 import { platform } from './platform';
-import { ChangeQueue, type QueuedChange } from './queue';
+import { ChangeQueue, type QueuedChange, type Sent } from './queue';
+import { me } from './who';
 
 if (!platform.isWeb) setRandomSource(platform.randomFill);
 
@@ -18,7 +20,38 @@ export const queryClient = new QueryClient({
 });
 export const persister = createPersister(platform.store);
 
-async function send(c: QueuedChange): Promise<ExpenseWire[]> {
+const LISTS: Record<ListKind, string> = { comment: 'comments', note: 'notes', recurring: 'recurring' };
+/** A change made on top of something new did not know its version. By the time it is sent, the server has given one. */
+function withVersion(op: Op): Op {
+  if (op.version !== 0) return op;
+  const o = queryClient.getQueryData<OverviewWire>(['overview']);
+  const listed = op.kind === 'note' || op.kind === 'recurring' ? queryClient.getQueryData<{ id: string; version: number }[]>([LISTS[op.kind], op.groupId]) : undefined;
+  const found = op.kind === 'group' ? o?.groups.find((g) => g.id === op.id) : op.kind === 'friend' ? o?.friends.find((f) => f.id === op.id)
+    : op.kind === 'member' ? o?.groups.find((g) => g.id === op.groupId)?.members.find((m) => m.id === op.id) : listed?.find((x) => x.id === op.id);
+  return { ...op, version: found?.version || 1 };
+}
+async function sendOp(waiting: Op): Promise<unknown> {
+  const op = withVersion(waiting);
+  const { method, path, body } = callOf(op);
+  if (op.kind === 'receipt' && op.act === 'save') {
+    const photo = await platform.files.get(op.id, String(op.body.mime));
+    if (!photo) throw new ApiFailure(410, 'gone', 'That photo is no longer on this device. Add it again from the expense.');
+    const form = new FormData();
+    await platform.addFile(form, photo);
+    return request(method, path, { form, timeoutMs: 60_000 });
+  }
+  try {
+    return await request(method, path, body === undefined ? {} : { body });
+  } catch (e) {
+    // It went the first time, and only the answer was lost.
+    if (e instanceof ApiFailure && e.status === 404 && (op.act === 'delete' || op.act === 'leave')) return null;
+    throw e;
+  }
+}
+async function send(c: QueuedChange): Promise<Sent> {
+  return c.op ? { records: [], answer: await sendOp(c.op) } : { records: await sendExpense(c) };
+}
+async function sendExpense(c: QueuedChange): Promise<ExpenseWire[]> {
   const id = c.expenseIds[0]!;
   if (c.type === 'save') return [await request<ExpenseWire>('PUT', `/v1/expenses/${id}`, { body: c.saves[0] })];
   if (c.type === 'transfers') return request<ExpenseWire[]>('POST', '/v1/transfers', { body: c.saves });
@@ -76,13 +109,47 @@ export function refreshGroup(groupId?: string): void {
   void queryClient.invalidateQueries({ queryKey: ['comments'] });
 }
 
+/** Moves the effect of a change from the queue into the saved copy, so nothing flickers until the server is asked again. */
+function opSynced(op: Op, answer: unknown, at: string): void {
+  void queryClient.cancelQueries({ queryKey: ['overview'] });
+  queryClient.setQueryData<OverviewWire>(['overview'], (old) => old && settleOp(old, op, answer, at, me()));
+  if (op.isNew && (op.kind === 'group' || op.kind === 'friend')) {
+    const id = op.kind === 'group' ? op.id : String(op.body.directGroupId);
+    queryClient.setQueryData(['expenses', id], (old: unknown) => old ?? { pages: [{ expenses: [], next: null }], pageParams: [''] });
+    for (const list of ['notes', 'recurring']) queryClient.setQueryData([list, id], (old: unknown) => old ?? []);
+  }
+  if (op.kind === 'comment' || op.kind === 'note' || op.kind === 'recurring') {
+    const under = String(op.kind === 'comment' ? op.body.expenseId : op.groupId);
+    const key = [LISTS[op.kind], under];
+    void queryClient.cancelQueries({ queryKey: key });
+    if (belongs(op, op.kind, under)) queryClient.setQueryData<unknown[]>(key, (old) => {
+      const next = applyToList(old ?? [], op, at, me());
+      return next.map((r) => ((r as { id: string }).id === op.id && answer && typeof answer === 'object' && 'id' in answer ? { ...(r as object), ...answer } : r));
+    });
+  }
+  if (op.kind === 'receipt') {
+    if (op.act === 'link') cacheExpense(answer as ExpenseWire);
+    else {
+      const id = String(op.body.expenseId);
+      const old = queryClient.getQueryData<ExpenseWire>(['expense', id]) ?? loadedExpenses().find((e) => e.id === id);
+      if (old) cacheExpense({ ...old, attachmentIds: op.act === 'delete' ? old.attachmentIds.filter((x) => x !== op.id) : [...new Set([...old.attachmentIds, op.id])] });
+    }
+    void platform.files.remove(op.id).catch(() => {});
+  }
+  if (op.kind === 'group' && (op.act === 'delete' || op.act === 'leave')) queryClient.removeQueries({ queryKey: ['expenses', op.id] });
+  if (op.kind === 'group' && (op.act === 'delete' || op.act === 'restore')) void queryClient.invalidateQueries({ queryKey: ['deleted-groups'] });
+  if (op.kind !== 'memory' && op.kind !== 'read') refreshGroup(op.kind === 'group' ? op.id : op.groupId ?? undefined);
+}
+
 const QUEUE = 'change-queue';
 export const queue = new ChangeQueue({
   load: () => platform.store.get(QUEUE),
   persist: (text) => platform.store.set(QUEUE, text),
   send,
   newId: () => uuidv7(),
-  onSynced: (records, c) => {
+  online: online.get,
+  onSynced: ({ records, answer }, c) => {
+    if (c.op) return opSynced(c.op, answer, c.createdAt);
     // An answer already on its way may or may not include this change, so it is dropped and asked for again.
     void queryClient.cancelQueries({ queryKey: ['overview'] });
     queryClient.setQueryData<OverviewWire>(['overview'], (old) => old && patchOverview(old, records, c));
@@ -91,7 +158,12 @@ export const queue = new ChangeQueue({
   },
 });
 
-export const cachedGroups = (): GroupWire[] => queryClient.getQueryData<OverviewWire>(['overview'])?.groups ?? [];
+/** The groups on this device, with the changes that still wait. */
+export const cachedGroups = (): GroupWire[] => {
+  const o = queryClient.getQueryData<OverviewWire>(['overview']);
+  return o ? applyOps(o, queue.items.get(), me()).groups : [];
+};
+
 
 /** While offline, keep checking for the server. When it answers, send what is waiting. */
 let probe: ReturnType<typeof setTimeout> | null = null;

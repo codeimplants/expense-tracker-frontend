@@ -4,6 +4,7 @@ import {
   type ExtraPart, type ItemKind, type SplitInput, type SplitItem, type SplitType,
 } from '@app/money';
 import { t } from '@/i18n';
+import { fromServer } from '@/i18n/server';
 
 export interface ItemDraft {
   id: string;
@@ -67,7 +68,7 @@ export interface ExpenseForm {
 export const TYPED_RATE = 'you';
 
 const PLACES = { percent: 2, shares: 3 } as const;
-export const blankItem = (kind: ItemKind = 'item', people: string[] = []): ItemDraft => ({ id: uuidv7(), name: kind === 'item' ? '' : { tax: 'Tax', tip: 'Tip', discount: 'Discount' }[kind], kind, amount: '', people: Object.fromEntries(people.map((p) => [p, '1'])) });
+export const blankItem = (kind: ItemKind = 'item', people: string[] = []): ItemDraft => ({ id: uuidv7(), name: kind === 'item' ? '' : t({ tax: 'Tax', tip: 'Tip', discount: 'Discount' }[kind]), kind, amount: '', people: Object.fromEntries(people.map((p) => [p, '1'])) });
 
 export function newForm(group: Group, today: string, id = uuidv7()): ExpenseForm {
   const active = group.members.filter((m) => m.active);
@@ -160,7 +161,7 @@ export function evaluate(form: ExpenseForm, group: Group): FormResult {
       const text = (form.text[split][m.id] ?? '').trim();
       if (split === 'adjustment' ? !form.included.includes(m.id) : !text) continue;
       const v = split === 'exact' ? readAmount(text, currency) : split === 'adjustment' ? (text ? tryParseAmount(text, currency) : 0n) : parseFixed(text, PLACES[split]);
-      if (v === null) badInput = `Check the number for ${m.name}.`;
+      if (v === null) badInput = t('Check the number for {name}.', { name: m.name });
       else if (v !== 0n || split === 'adjustment') people.push({ memberId: m.id, inputValue: v });
     }
   }
@@ -181,22 +182,22 @@ export function evaluate(form: ExpenseForm, group: Group): FormResult {
   let shares: Map<string, bigint> | null = null;
   let problem: FormResult['problem'] = null;
   const fail = (field: NonNullable<FormResult['problem']>['field'], message: string) => { problem ??= { field, message }; };
-  if (!form.description.trim()) fail('description', 'Add a description.');
-  if (total === null) fail('amount', form.amount.trim() ? `Enter a valid ${currency} amount.` : 'Enter an amount.');
-  else if (total <= 0n) fail('amount', 'Enter an amount above zero.');
-  const paid = form.kind === 'income' ? 'received' : 'paid';
-  if (!payerIds.length) fail('payers', form.severalPayers ? `Enter what each person ${paid}.` : `Choose who ${paid === 'paid' ? 'paid' : 'received it'}.`);
-  else if (payers.some((p) => p.amountMinor < 0n)) fail('payers', `Check the amounts ${paid}.`);
-  else if (payersLeft) fail('payers', `The amounts ${paid} must equal the total: ${payersLeft.text}.`);
-  if (badPart) fail('split', 'Check the tip or tax.');
+  if (!form.description.trim()) fail('description', t('Add a description.'));
+  if (total === null) fail('amount', form.amount.trim() ? t('Enter a valid {currency} amount.', { currency }) : t('Enter an amount.'));
+  else if (total <= 0n) fail('amount', t('Enter an amount above zero.'));
+  const income = form.kind === 'income';
+  if (!payerIds.length) fail('payers', t(form.severalPayers ? (income ? 'Enter what each person received.' : 'Enter what each person paid.') : income ? 'Choose who received it.' : 'Choose who paid.'));
+  else if (payers.some((p) => p.amountMinor < 0n)) fail('payers', t(income ? 'Check the amounts received.' : 'Check the amounts paid.'));
+  else if (payersLeft) fail('payers', t(income ? 'The amounts received must equal the total: {left}.' : 'The amounts paid must equal the total: {left}.', { left: payersLeft.text }));
+  if (badPart) fail('split', t('Check the tip or tax.'));
   if (badInput) fail('split', badInput);
-  if (badItem && split === 'itemized') fail('split', 'Check the item amounts.');
+  if (badItem && split === 'itemized') fail('split', t('Check the item amounts.'));
   if (total !== null && total > 0n && !badInput && !badPart && !(badItem && split === 'itemized')) {
     try {
       shares = computeShares({ totalMinor: total, splitType: split, seed: form.id, people, items, parts });
     } catch (e) {
       if (!(e instanceof MoneyError)) throw e;
-      fail('split', left ? `The split does not match the total: ${left.text}.` : e.message);
+      fail('split', left ? t('The split does not match the total: {left}.', { left: left.text }) : fromServer(e.message));
     }
   }
   let convertedText: string | null = null;
@@ -204,7 +205,7 @@ export function evaluate(form: ExpenseForm, group: Group): FormResult {
     try {
       if (total !== null) convertedText = formatMoney(convertMinor(total, currency, group.currency, form.rate.rate), group.currency);
     } catch (e) {
-      fail('rate', e instanceof Error ? e.message : 'Check the rate.');
+      fail('rate', e instanceof Error ? fromServer(e.message) : t('Check the rate.'));
     }
   }
 
@@ -212,7 +213,7 @@ export function evaluate(form: ExpenseForm, group: Group): FormResult {
   const expense: SaveExpense | null = problem || !shares || total === null ? null : {
     id: form.id, groupId: form.groupId, kind: form.kind, description: form.description.trim(), categoryId: form.categoryId, amountMinor: total, currency,
     rate: rate?.rate ?? null, rateDate: rate?.date ?? null, rateSource: rate?.source || null, splitType: split, occurredOn: form.occurredOn, notes: form.notes.trim() || null,
-    payers: payers.filter((p) => p.amountMinor > 0n), items: split === 'itemized' ? form.items.map((i, n) => ({ id: i.id, name: i.name.trim() || 'Item', ...items[n]! })).filter((i) => i.amountMinor > 0n) : [],
+    payers: payers.filter((p) => p.amountMinor > 0n), items: split === 'itemized' ? form.items.map((i, n) => ({ id: i.id, name: i.name.trim() || t('Item'), ...items[n]! })).filter((i) => i.amountMinor > 0n) : [],
     shares: [...shares].map(([memberId, amountMinor]) => ({ memberId, amountMinor, inputValue: people.find((p) => p.memberId === memberId)?.inputValue ?? null, locked: split === 'exact' && !form.filled.includes(memberId) })),
     parts, entryMode: fromParts ? 'parts' : 'total', batchId: form.batchId, importKey: form.importKey, baseVersion: form.baseVersion,
   };

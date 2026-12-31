@@ -7,6 +7,11 @@ import { MMKV } from 'react-native-mmkv';
 import type { Platform } from './platform.types';
 
 const kv = new MMKV({ id: 'app' });
+/** The folder is looked up each time, because iOS moves it when the app is updated. */
+const photos = async () => {
+  const { default: fs } = await import('react-native-fs');
+  return { fs, folder: `${fs.DocumentDirectoryPath}/waiting-photos` };
+};
 const service = (key: string) => `app.${key}`;
 export const platform: Platform = {
   isWeb: false,
@@ -42,6 +47,25 @@ export const platform: Platform = {
     };
   },
   alone: (_name, work) => work(),
+  files: {
+    keep: async (id, image) => {
+      const { fs, folder } = await photos();
+      await fs.mkdir(folder);
+      await fs.copyFile(image.uri, `${folder}/${id}`);
+    },
+    get: async (id, mime) => {
+      const { fs, folder } = await photos();
+      return (await fs.exists(`${folder}/${id}`)) ? { uri: `file://${folder}/${id}`, mime } : null;
+    },
+    remove: async (id) => {
+      const { fs, folder } = await photos();
+      if (await fs.exists(`${folder}/${id}`)) await fs.unlink(`${folder}/${id}`);
+    },
+    list: async () => {
+      const { fs, folder } = await photos();
+      return (await fs.exists(folder)) ? (await fs.readDir(folder)).map((f) => f.name) : [];
+    },
+  },
   addFile: async (form, image) => form.append('file', { uri: image.uri, type: image.mime, name: 'receipt' } as unknown as Blob),
   saveFile: async (file) => {
     // Loaded only when somebody exports.

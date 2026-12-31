@@ -9,7 +9,7 @@ import { KeyboardRoom } from './keyboard';
 import { Move } from './move';
 import { SwipeButton } from './swipe';
 import { InCard, useColors, useWide } from './theme';
-import { radii, space } from './tokens';
+import { PLUS, radii, space } from './tokens';
 import { t } from '@/i18n';
 
 /** In a browser the Modal itself is the dialog. */
@@ -130,7 +130,7 @@ function ToastBar({ toast, onGone, tabs }: { toast: Toast; onGone: () => void; t
     });
   });
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: space.m + (tabs ? 0 : insets.bottom), alignItems: 'center', paddingHorizontal: space.l }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: tabs ? PLUS.room : space.m + insets.bottom, alignItems: 'center', paddingHorizontal: space.l }}>
       <Animated.View {...pan.panHandlers} role="status" aria-live="polite" style={[{ maxWidth: 480, width: '100%', minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.m, backgroundColor: c.text, borderRadius: radii.m, paddingLeft: space.l, paddingRight: toast.action ? space.xs : space.l, transform: [{ translateY: y }] }, isWeb ? ({ touchAction: 'none', userSelect: 'none', cursor: 'grab' } as object) : null]}>
         <Icon name={toast.icon ?? 'check'} size={19} color={c.bg} />
         <Text variant="label" style={{ flex: 1, color: c.bg, paddingVertical: space.m }}>{toast.text}</Text>

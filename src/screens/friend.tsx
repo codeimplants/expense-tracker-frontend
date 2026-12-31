@@ -1,5 +1,5 @@
 import { connectFriend, useExpenses, useGroup, usePerson, type Person } from '@app/data';
-import { Avatar, Banner, Button, Empty, IconButton, IconTile, List, ListRow, Row, Sheet, tabular, Text, useColors, useOverlays, useWide, Panel, SideColumn } from '@app/ui';
+import { Avatar, Banner, Button, Empty, IconButton, IconTile, List, ListRow, Row, Sheet, tabular, Text, useColors, useOverlays, useWide, Panel, SideColumn, PLUS } from '@app/ui';
 import { Redirect, useLocalSearchParams, useRouter } from '@app/nav';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -71,7 +71,7 @@ export default function FriendPage() {
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
       <Page tab back="/friends" title={p?.name ?? t('Friend')} scroll={false} actions={p ? <IconButton name="more" label={t('More about {name}', { name: p.name })} onPress={() => setMenu(true)} /> : null}>
-        <Gate of={person}>{(d) => d.directGroupId ? <Direct p={d} groupId={d.directGroupId} selected={expense} onOpen={(e) => (wide ? router.setParams({ expense: e }) : router.push(`/expense/${e}`))} /> : <ScrollView showsVerticalScrollIndicator={false}><Header p={d} /></ScrollView>}</Gate>
+        <Gate of={person}>{(d) => d.directGroupId ? <Direct p={d} groupId={d.directGroupId} selected={expense} onOpen={(e) => (wide ? router.setParams({ expense: e }) : router.push(`/expense/${e}`))} /> : <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: wide ? 24 : PLUS.room }}><Header p={d} /></ScrollView>}</Gate>
       </Page>
       {wide && expense ? (
         <SideColumn>

@@ -55,8 +55,8 @@ function Balance({ g, member, currency }: { g: Group; member: string; currency: 
     <Stack>
       {mine.length > 1 ? <Chips label={t('Currency')} value={currency} onChange={(v) => router.setParams({ currency: v })} options={mine.map((x) => ({ key: x.currency, label: x.currency }))} /> : null}
       <Card><Stack gap={8}>
-        <Text variant="title" testID="explain-total">{end === 0n ? t('{name} {x} settled up', { name, x: me ? t('are') : t('is') }) : `${name} ${end > 0n ? (me ? t('are owed') : t('is owed')) : me ? t('owe') : t('owes')} ${m(abs(end))}`}</Text>
-        <Text tone="textMuted">{t('Each expense adds what {x} paid and takes away {x2} share. Payments work the same way.', { x: me ? t('you') : t('they'), x2: me ? t('your') : t('their') })}</Text>
+        <Text variant="title" testID="explain-total">{end === 0n ? me ? t('You’re settled up') : t('{name} is settled up', { name }) : t(end > 0n ? (me ? 'You are owed {amount}' : '{name} is owed {amount}') : me ? 'You owe {amount}' : '{name} owes {amount}', { name, amount: m(abs(end)) })}</Text>
+        <Text tone="textMuted">{me ? t('Each expense adds what you paid and takes away your share. Payments work the same way.') : t('Each expense adds what they paid and takes away their share. Payments work the same way.')}</Text>
       </Stack></Card>
       <Section title={t('The entries behind it')} />
       <Lines of={lines} currency={currency} detail={(l) => (l.kind === 'income' ? `received ${m(l.paidMinor)}, share ${m(l.shareMinor)}` : l.kind === 'transfer' ? (l.paidMinor > 0n ? 'paid' : 'received') : `paid ${m(l.paidMinor)}, share ${m(l.shareMinor)}`)} />
@@ -66,10 +66,10 @@ function Balance({ g, member, currency }: { g: Group; member: string; currency: 
 function Pair({ g, from, to, currency }: { g: Group; from: string; to: string; currency: string }) {
   const lines = useExplain({ groupId: g.id, memberId: from, otherId: to, currency });
   const debt = g.debts.find((d) => d.currency === currency && ((d.from === from && d.to === to) || (d.from === to && d.to === from)));
-  const says = (a: string, b: string) => `${cap(nameIn(g, a))} ${a === g.myMemberId ? 'owe' : 'owes'} ${nameIn(g, b)}`;
+  const says = (a: string, b: string, amount = '') => t(amount ? (a === g.myMemberId ? '{from} owe {to} {amount}' : '{from} owes {to} {amount}') : a === g.myMemberId ? '{from} owe {to}' : '{from} owes {to}', { from: cap(nameIn(g, a)), to: nameIn(g, b), amount });
   return (
     <Stack>
-      <Card><Stack gap={8}><Text variant="title" testID="explain-total">{debt ? `${says(debt.from, debt.to)} ${formatMoney(debt.amountMinor, currency)}` : t('{name} and {name2} are settled up', { name: cap(nameIn(g, from)), name2: nameIn(g, to) })}</Text><Text tone="textMuted">{t('These are the only entries where money passed between the two of them.')}</Text></Stack></Card>
+      <Card><Stack gap={8}><Text variant="title" testID="explain-total">{debt ? says(debt.from, debt.to, formatMoney(debt.amountMinor, currency)) : t('{name} and {name2} are settled up', { name: cap(nameIn(g, from)), name2: nameIn(g, to) })}</Text><Text tone="textMuted">{t('These are the only entries where money passed between the two of them.')}</Text></Stack></Card>
       <Lines of={lines} currency={currency} detail={(l) => (l.effectMinor > 0n ? says(from, to) : says(to, from))} />
     </Stack>
   );
@@ -82,7 +82,7 @@ function Simplified({ g, p }: { g: Group; p: Params }) {
   const balances = g.balances.filter((b) => b.currency === p.currency).sort((a, b) => (a.amountMinor < b.amountMinor ? -1 : 1));
   return (
     <Stack>
-      <Card><Stack gap={8}><Text variant="title" testID="explain-total">{mine ? `${cap(nameIn(g, mine.from))} ${mine.from === g.myMemberId ? t('pay') : t('pays')} ${nameIn(g, mine.to)} ${m(mine.amountMinor)}` : t('This payment is no longer needed')}</Text>
+      <Card><Stack gap={8}><Text variant="title" testID="explain-total">{mine ? t('{from} pays {to} {amount}', { from: cap(nameIn(g, mine.from)), to: nameIn(g, mine.to), amount: m(mine.amountMinor) }) : t('This payment is no longer needed')}</Text>
         <Text tone="textMuted">{t('“Simplify debts” is on, so this is worked out from everyone’s total balance, not from expenses these two shared.')}</Text></Stack></Card>
       <Section title={t('1. Add up each person’s balance')} />
       <List>{balances.map((b) => <ListRow key={b.memberId} title={cap(nameIn(g, b.memberId))} subtitle={t('See the expenses behind it')} chevron right={<Text variant="strong" tone={b.amountMinor > 0n ? 'positive' : 'negative'} style={tabular}>{`${b.amountMinor > 0n ? t('is owed') : t('owes')} ${m(abs(b.amountMinor))}`}</Text>} onPress={() => router.push(`/explain?group=${g.id}&member=${b.memberId}&currency=${p.currency}`)} />)}</List>

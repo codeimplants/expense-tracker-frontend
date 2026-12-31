@@ -10,7 +10,7 @@ import { useStale } from '@/components/conflict';
 import { Gate, Page, useAction, useFresh, useSaveCheck } from '@/components/page';
 import { Section } from '@/components/rows-people';
 import { share } from '@/components/device';
-import { activeMembers, canWrite, mySentence, nameIn, plural } from '@/components/words';
+import { activeMembers, canWrite, mySentence, nameIn, orKept, plural } from '@/components/words';
 import { View } from 'react-native';
 import { t } from '@/i18n';
 
@@ -31,7 +31,7 @@ function Settings({ g, fresh }: { g: Group; fresh: boolean }) {
   const write = canWrite(g);
   const archive = useArchive(g);
   const change = (patch: Parameters<typeof groupInput>[1], text: string) => void run(async () => {
-    if ((await saveOver('this group', g.version, (baseVersion) => saveGroup(g.id, groupInput(g, { ...patch, baseVersion: baseVersion! })))) === 'saved') toast(text);
+    if ((await saveOver('this group', g.version, (baseVersion) => saveGroup(g.id, groupInput(g, { ...patch, baseVersion: baseVersion! })))) === 'saved') toast(orKept(t(text)));
   });
   const ask = async (title: string, body: string, yes: string, work: () => void) => { if (await sure(body, title, yes)) work(); };
   const leave = async () => {
@@ -43,7 +43,7 @@ function Settings({ g, fresh }: { g: Group; fresh: boolean }) {
     }
     const words = { title: t('Leave {name}?', { name: g.name }), body: t('You won’t see it any more. Past expenses keep your name. Someone in the group can invite you back.'), confirm: t('Leave group') };
     if (!(await confirm({ ...words, danger: true }))) return;
-    await run(async () => { await leaveGroup(g.id); router.dismissTo('/'); toast(t('You left {name}.', { name: g.name })); });
+    await run(async () => { await leaveGroup(g.id); router.dismissTo('/'); toast(orKept(t('You left {name}.', { name: g.name }))); });
   };
   const me = g.members.find((m) => m.id === g.myMemberId);
   const [saving, save] = useExport({ groupId: g.id });
@@ -60,14 +60,14 @@ function Settings({ g, fresh }: { g: Group; fresh: boolean }) {
     if (pick === 'stop') await run(async () => { await stopPublicLink(g.id); toast(t('The public link no longer works.')); });
   };
   const copyGroup = async () => {
-    if (await confirm({ title: t('Make a copy of {name}?', { name: g.name }), body: t('The new group has the same people, settings and categories, and no expenses.'), confirm: t('Make a copy') })) await run(async () => { const made = await cloneGroup(g.id, `${g.name.slice(0, 72)} (copy)`); router.push(`/group/${made.id}`); toast(t('{name} is ready.', { name: made.name })); });
+    if (await confirm({ title: t('Make a copy of {name}?', { name: g.name }), body: t('The new group has the same people, settings and categories, and no expenses.'), confirm: t('Make a copy') })) await run(async () => { const made = await cloneGroup(g.id, t('{name} (copy)', { name: g.name.slice(0, 60) })); router.push(`/group/${made.id}`); toast(t('{name} is ready.', { name: made.name })); });
   };
   const remove = async () => {
     if (!(await confirm({ title: t('Delete {name}?', { name: g.name }), body: t('It disappears for everyone in it{x}. An admin can bring it back from “deleted groups” for {days} days.', { days: LIMITS.restoreDays, x: g.balances.length ? t(', and its unpaid balances no longer count') : '' }), confirm: t('Delete group'), danger: true, swipe: true }))) return;
     await run(async () => {
       await deleteGroup(g.id);
       router.dismissTo('/');
-      toast({ text: t('{name} deleted.', { name: g.name }), icon: 'trash', action: { label: t('Undo'), onPress: () => void restoreGroup(g.id).then(() => toast(t('{name} is back.', { name: g.name })), (e: unknown) => toast({ text: messageOf(e), icon: 'alert' })) } });
+      toast({ text: orKept(t('{name} deleted.', { name: g.name })), icon: 'trash', action: { label: t('Undo'), onPress: () => void restoreGroup(g.id, g.name).then(() => toast(orKept(t('{name} is back.', { name: g.name }))), (e: unknown) => toast({ text: messageOf(e), icon: 'alert' })) } });
     });
   };
   const go = (to: string) => () => router.push(`/group/${g.id}/${to}`);
@@ -80,7 +80,7 @@ function Settings({ g, fresh }: { g: Group; fresh: boolean }) {
   const row = (label: string, help: string, value: boolean, onChange: (v: boolean) => void) => <View key={label} style={{ paddingHorizontal: 16, paddingVertical: 11 }}><Switch label={label} help={help} value={value} disabled={busy} onChange={onChange} /></View>;
   return (
     <Stack gap={14}>
-      <List>{[<ListRow key="group" left={<IconTile icon={groupIcon[g.type]} color={g.color} size={48} />} title={g.name} subtitle={`${{ trip: 'Trip', home: 'Home', couple: 'Couple', event: 'Event', other: 'Other' }[g.type]} · ${g.currency}`} {...(write ? { right: <Icon name="edit" size={20} color={c.textMuted} />, label: t('Edit {name}', { name: g.name }), onPress: go('edit') } : {})} />]}</List>
+      <List>{[<ListRow key="group" left={<IconTile icon={groupIcon[g.type]} color={g.color} size={48} />} title={g.name} subtitle={`${t({ trip: 'Trip', home: 'Home', couple: 'Couple', event: 'Event', other: 'Other' }[g.type])} · ${g.currency}`} {...(write ? { right: <Icon name="edit" size={20} color={c.textMuted} />, label: t('Edit {name}', { name: g.name }), onPress: go('edit') } : {})} />]}</List>
       <List>{[settingRow('people-two', t('Members'), plural(activeMembers(g).length, 'person', 'people'), go('members'))]}</List>
       {write ? (
         <>
@@ -95,7 +95,7 @@ function Settings({ g, fresh }: { g: Group; fresh: boolean }) {
           </List>
         </>
       ) : null}
-      {me ? <List>{[row(t('Reminders'), t('Others in this group can send you a reminder about what you owe.'), me.remindersEnabled, (on) => void ask(on ? t('Turn reminders on?') : t('Turn reminders off?'), on ? t('Others in this group can remind you about what you owe.') : t('Others in this group can’t remind you any more.'), on ? t('Turn on') : t('Turn off'), () => void run(async () => { await setReminders(g.id, on); toast(on ? t('You can be reminded in this group.') : t('You won’t get reminders from this group.')); })))]}</List> : null}
+      {me ? <List>{[row(t('Reminders'), t('Others in this group can send you a reminder about what you owe.'), me.remindersEnabled, (on) => void ask(on ? t('Turn reminders on?') : t('Turn reminders off?'), on ? t('Others in this group can remind you about what you owe.') : t('Others in this group can’t remind you any more.'), on ? t('Turn on') : t('Turn off'), () => void run(async () => { await setReminders(g.id, on); toast(orKept(on ? t('You can be reminded in this group.') : t('You won’t get reminders from this group.'))); })))]}</List> : null}
       <Section title={t('More')} />
       <List>
         {settingRow('download', t('Export'), saving ? t('Making the file…') : t('Excel or CSV file with every expense and share'), save)}

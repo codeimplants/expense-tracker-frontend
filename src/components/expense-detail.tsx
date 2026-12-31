@@ -1,5 +1,5 @@
 import { categoryById, SPLIT_NAMES, type Expense, type Group, type Synced } from '@app/contract';
-import { addComment, deleteComment, deleteExpense, restoreExpense, uploadReceipt, useComments, useEntityHistory, useExpense, useGroup, useLateChanges, useSession } from '@app/data';
+import { addComment, addReceipt, deleteComment, deleteExpense, restoreExpense, useComments, useEntityHistory, useExpense, useGroup, useLateChanges, useSession } from '@app/data';
 import { countedExpense, formatFixed, formatMoney } from '@app/money';
 import { Avatar, Banner, Button, Card, fullDate, IconButton, IconTile, Input, List, ListRow, Row, Stack, tabular, Text, timeText, useColors, useOverlays, useWide } from '@app/ui';
 import { useRouter } from '@app/nav';
@@ -9,21 +9,22 @@ import { ActivityList } from './activity-list';
 import { Gate, useAction } from './page';
 import { Receipts } from './receipts';
 import { Section } from './rows-people';
-import { abs, activeMembers, canWrite, cap, effectWords, groupTitle, myEffect, nameIn, rateSource, transferText } from './words';
+import { abs, activeMembers, canWrite, cap, effectWords, groupTitle, keptWords, myEffect, nameIn, rateSource, transferText } from './words';
 import { Face } from '@/components/face';
 import { t } from '@/i18n';
+import { fromServer } from '@/i18n/server';
 
 /** Asks first, and still offers Undo afterwards. False when the person changed their mind. */
 export function useDelete() {
   const { confirm, toast } = useOverlays();
   return async (e: Expense): Promise<boolean> => {
-    const what = e.kind === 'transfer' ? 'Payment' : `“${e.description}”`;
+    const what = e.kind === 'transfer' ? t('Payment') : `“${e.description}”`;
     if (!(await confirm({ title: e.kind === 'transfer' ? t('Delete this payment?') : t('Delete “{name}”?', { name: e.description }), body: t('It’s removed for everyone, and balances are worked out again.'), confirm: t('Delete'), danger: true }))) return false;
     const r = await deleteExpense(e.id);
-    if (r.state === 'failed') throw new Error(r.message ?? t('That could not be deleted.'));
+    if (r.state === 'failed') throw new Error(r.message ? fromServer(r.message) : t('That could not be deleted.'));
     toast({
-      text: t('{what} deleted.{x}', { what, x: r.state === 'waiting' ? ` ${t('Waiting to sync.')}` : '' }), icon: 'trash',
-      action: { label: t('Undo'), onPress: () => void restoreExpense(e.id).then((x) => toast(x.state === 'failed' ? { text: x.message ?? t('That could not be restored.'), icon: 'alert' } : t('{what} is back.', { what }))) },
+      text: t('{what} deleted.{x}', { what, x: r.state === 'waiting' ? ` ${keptWords()}` : '' }), icon: 'trash',
+      action: { label: t('Undo'), onPress: () => void restoreExpense(e.id).then((x) => toast(x.state === 'failed' ? { text: x.message ? fromServer(x.message) : t('That could not be restored.'), icon: 'alert' } : t('{what} is back.', { what }))) },
     });
     return true;
   };
@@ -54,16 +55,16 @@ function Detail({ e, g, onGone }: { e: Synced<Expense>; g: Group; onGone: () => 
   const counted = countedExpense(e, g.currency);
   const income = e.kind === 'income';
   const effect = !mine.involved ? t('You’re not part of this one.') : mine.amountMinor === 0n ? t('This doesn’t change your balance.') : `${cap(effectWords(mine.amountMinor))} ${formatMoney(abs(mine.amountMinor), mine.currency)}`;
-  const input = (v: bigint | null) => (v === null ? '' : e.splitType === 'percent' ? `${formatFixed(v, 2)}%` : e.splitType === 'shares' ? `${formatFixed(v, 3)} ${v === 1000n ? 'share' : 'shares'}` : e.splitType === 'adjustment' && v !== 0n ? `${formatMoney(v, e.currency, { sign: true })} adjustment` : '');
+  const input = (v: bigint | null) => (v === null ? '' : e.splitType === 'percent' ? `${formatFixed(v, 2)}%` : e.splitType === 'shares' ? `${formatFixed(v, 3)} ${v === 1000n ? t('share') : t('shares')}` : e.splitType === 'adjustment' && v !== 0n ? `${formatMoney(v, e.currency, { sign: true })} ${t('adjustment')}` : '');
   return (
     <Stack>
-      {e.deletedAt && wasDeleted ? <Banner icon="trash" tone="warning" {...(canWrite(g) ? { action: { label: t('Restore'), onPress: () => void run(async () => { const r = await restoreExpense(e.id); if (r.state === 'failed') throw new Error(r.message ?? t('That could not be restored.')); }) } } : {})}>{t('This was deleted.')}</Banner> : null}
+      {e.deletedAt && wasDeleted ? <Banner icon="trash" tone="warning" {...(canWrite(g) ? { action: { label: t('Restore'), onPress: () => void run(async () => { const r = await restoreExpense(e.id); if (r.state === 'failed') throw new Error(r.message ? fromServer(r.message) : t('That could not be restored.')); }) } } : {})}>{t('This was deleted.')}</Banner> : null}
       {e.syncState !== 'synced' && late ? <Banner icon={e.syncState === 'failed' ? 'alert' : 'clock'} tone={e.syncState === 'failed' ? 'negative' : 'warning'} action={{ label: t('Review'), onPress: () => router.push('/sync') }}>{e.syncState === 'failed' ? t('Your last change wasn’t saved.') : t('Waiting to sync. Only you can see this change so far.')}</Banner> : null}
       <View style={{ alignItems: 'center', gap: 4, paddingTop: 4 }}>
         <IconTile icon={transfer ? 'settle' : c.icon} color={transfer ? '#0A6B4B' : c.color} size={72} />
         <Text variant="heading" center style={{ marginTop: 10 }}>{transfer ? transferText(e, g) : e.description}</Text>
         <Text variant="amount" center style={tabular} testID="expense-total">{formatMoney(e.amountMinor, e.currency)}</Text>
-        <Text variant="small" center tone="textMuted">{[income ? 'Income' : null, g.hidden ? `With ${groupTitle(g)}` : g.name, fullDate(e.occurredOn), transfer ? null : t(c.name)].filter(Boolean).join(' · ')}</Text>
+        <Text variant="small" center tone="textMuted">{[income ? t('Income') : null, g.hidden ? t('With {name}', { name: groupTitle(g) }) : g.name, fullDate(e.occurredOn), transfer ? null : t(c.name)].filter(Boolean).join(' · ')}</Text>
         {counted.currency !== e.currency ? <Text variant="small" center tone="textMuted">{t('Counts as {amount} at a rate of {rate}{x}', { amount: formatMoney(counted.amountMinor, counted.currency), rate: e.rate, x: e.rateDate ? `, ${e.rateSource ? `${rateSource(e.rateSource)}, ` : ''}${e.rateDate}` : '' })}</Text> : null}
         {transfer ? null : <Text variant="strong" center tone={mine.amountMinor > 0n ? 'positive' : mine.amountMinor < 0n ? 'negative' : 'textMuted'} style={{ marginTop: 4 }}>{effect}</Text>}
       </View>
@@ -76,15 +77,15 @@ function Detail({ e, g, onGone }: { e: Synced<Expense>; g: Group; onGone: () => 
       {transfer ? <Text variant="small" center tone="textMuted">{t('This records a payment made outside the app. No money moved here.')}</Text> : (
         <>
           <Card style={{ gap: 4 }}>
-            {e.payers.filter((p) => p.amountMinor > 0n).map((p) => <Row key={p.memberId} style={{ minHeight: 52 }}><Face g={g} id={p.memberId} size={40} /><Text variant="strong" style={{ flex: 1 }}>{`${cap(nameIn(g, p.memberId))} ${income ? t('received') : t('paid')}`}</Text><Text variant="strong" style={tabular}>{formatMoney(p.amountMinor, e.currency)}</Text></Row>)}
+            {e.payers.filter((p) => p.amountMinor > 0n).map((p) => <Row key={p.memberId} style={{ minHeight: 52 }}><Face g={g} id={p.memberId} size={40} /><Text variant="strong" style={{ flex: 1 }}>{t(income ? '{name} received' : '{name} paid', { name: cap(nameIn(g, p.memberId)) })}</Text><Text variant="strong" style={tabular}>{formatMoney(p.amountMinor, e.currency)}</Text></Row>)}
             {e.shares.map((x) => (
               <View key={x.memberId} testID="share-row" style={{ minHeight: 40, paddingLeft: 7, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Face g={g} id={x.memberId} size={26} />
-                <Text variant="label" tone="textMuted" style={{ flex: 1 }}>{`${x.memberId === g.myMemberId ? t('Your share') : `${nameIn(g, x.memberId)} ${income ? t('gets') : t('owes')}`}${input(x.inputValue) ? ` · ${input(x.inputValue)}` : ''}`}</Text>
+                <Text variant="label" tone="textMuted" style={{ flex: 1 }}>{`${x.memberId === g.myMemberId ? t('Your share') : t(income ? '{name} gets' : '{name} owes', { name: nameIn(g, x.memberId) })}${input(x.inputValue) ? ` · ${input(x.inputValue)}` : ''}`}</Text>
                 <Text variant="label" style={[tabular, { fontFamily: 'Figtree_600SemiBold' }]}>{formatMoney(x.amountMinor, e.currency)}</Text>
               </View>
             ))}
-            <Text variant="small" tone="textMuted" style={{ paddingTop: 6 }}>{`${income ? t('Shared') : t('Split')} ${t(SPLIT_NAMES[e.splitType])}${e.parts.map((p) => `, with ${formatMoney(p.amountMinor, e.currency)} ${p.kind} shared ${p.mode === 'even' ? 'equally' : 'in line with that'}`).join('')}`}</Text>
+            <Text variant="small" tone="textMuted" style={{ paddingTop: 6 }}>{`${income ? t('Shared') : t('Split')} ${t(SPLIT_NAMES[e.splitType])}${e.parts.map((p) => t(p.mode === 'even' ? ', with {amount} {kind} shared equally' : ', with {amount} {kind} shared in line with that', { amount: formatMoney(p.amountMinor, e.currency), kind: t(p.kind) })).join('')}`}</Text>
           </Card>
           {!e.counted && !e.deletedAt ? <Banner icon="calendar">{t('This is dated in the future, so it doesn’t change any balance yet.')}</Banner> : null}
           {e.items.length ? (
@@ -95,14 +96,14 @@ function Detail({ e, g, onGone }: { e: Synced<Expense>; g: Group; onGone: () => 
           ) : null}
         </>
       )}
-      {e.notes ? <><Section title={t('Note')} /><Card><Text>{e.notes}</Text></Card></> : null}
-      {onServer ? (
+      {e.notes ? <><Section title={t('Note')} /><Card><Text>{transfer ? t(e.notes) : e.notes}</Text></Card></> : null}
+      {e.deletedAt && !onServer ? null : (
         <>
-          {transfer && !e.attachmentIds.length ? null : <><Section title={t('Receipt')} /><Receipts ids={e.attachmentIds} groupId={g.id} write={write} adding={adding} onAdd={async (image) => { setAdding(true); try { await uploadReceipt(g.id, image, e.id); } finally { setAdding(false); } }} />{e.attachmentIds.length || write ? null : <Text tone="textMuted">{t('No receipt.')}</Text>}</>}
+          {transfer && !e.attachmentIds.length ? null : <><Section title={t('Receipt')} /><Receipts ids={e.attachmentIds} groupId={g.id} expenseId={e.id} write={write} adding={adding} onAdd={async (image) => { setAdding(true); try { await addReceipt(g.id, e.id, image); } finally { setAdding(false); } }} />{e.attachmentIds.length || write ? null : <Text tone="textMuted">{t('No receipt.')}</Text>}</>}
           <Comments expense={e} write={write} alone={activeMembers(g).filter((m) => m.userId).length < 2} />
-          <History id={e.id} />
+          {onServer ? <History id={e.id} /> : <Text variant="small" tone="textMuted">{t('The history appears once this has synced.')}</Text>}
         </>
-      ) : <Text variant="small" tone="textMuted">{t('Receipts, comments and history appear once this has synced.')}</Text>}
+      )}
     </Stack>
   );
 }

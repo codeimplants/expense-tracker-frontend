@@ -1,4 +1,4 @@
-import { deleteReceipt, receiptSource, useOnline } from '@app/data';
+import { deleteReceipt, receiptSource } from '@app/data';
 import { Button, IconButton, Row, Text, useColors, useKept, useOverlays } from '@app/ui';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, View } from 'react-native';
@@ -44,11 +44,10 @@ function Thumb({ id, onPress }: { id: string; onPress: () => void }) {
     </Pressable>
   );
 }
-export function Receipts({ ids, groupId, onAdd, onRemoved, adding, write }: { ids: readonly string[]; groupId: string; onAdd?: (image: PickedImage) => Promise<unknown>; onRemoved?: (id: string) => void; adding?: boolean; write: boolean }) {
+export function Receipts({ ids, groupId, expenseId, onAdd, onRemoved, adding, write }: { ids: readonly string[]; groupId: string; /** Missing while the expense is not saved yet. */ expenseId?: string; onAdd?: (image: PickedImage) => Promise<unknown>; onRemoved?: (id: string) => void; adding?: boolean; write: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const shown = useKept(!!open, open);
   const insets = useSafeAreaInsets();
-  const online = useOnline();
   const pick = usePhoto();
   const { confirm } = useOverlays();
   const [busy, run] = useAction();
@@ -56,14 +55,13 @@ export function Receipts({ ids, groupId, onAdd, onRemoved, adding, write }: { id
     const id = open;
     setOpen(null); // a dialog cannot sit on top of the photo on every phone
     if (!id || !(await confirm({ title: t('Remove this receipt?'), body: t('The photo is deleted for everyone. The expense stays.'), confirm: t('Remove'), danger: true }))) return;
-    void run(async () => { await deleteReceipt(id, groupId); onRemoved?.(id); });
+    void run(async () => { await deleteReceipt(id, groupId, expenseId); onRemoved?.(id); });
   };
   return (
     <View style={{ gap: 12 }}>
       {ids.length ? <Row wrap gap={10}>{ids.map((id) => <Thumb key={id} id={id} onPress={() => setOpen(id)} />)}</Row> : null}
       {adding ? <Row><ActivityIndicator /><Text tone="textMuted">{t('Uploading the photo…')}</Text></Row> : null}
-      {write && onAdd ? <View style={{ alignItems: 'flex-start' }}><Button kind="secondary" small icon="camera" label={ids.length ? t('Add another photo') : t('Add a receipt')} disabled={!online} busy={busy} onPress={() => void run(async () => { const p = await pick(); if (p) await onAdd(p); })} /></View> : null}
-      {write && !online ? <Text variant="small" tone="textMuted">{t('Receipts need a connection.')}</Text> : null}
+      {write && onAdd ? <View style={{ alignItems: 'flex-start' }}><Button kind="secondary" small icon="camera" label={ids.length ? t('Add another photo') : t('Add a receipt')} busy={busy} onPress={() => void run(async () => { const p = await pick(); if (p) await onAdd(p); })} /></View> : null}
       <Modal visible={!!open} aria-label={t('Receipt')} transparent animationType="fade" onRequestClose={() => setOpen(null)} statusBarTranslucent navigationBarTranslucent>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', paddingTop: insets.top, paddingBottom: insets.bottom }}>
           <Row style={{ justifyContent: 'space-between', paddingHorizontal: 8 }}>

@@ -10,7 +10,7 @@ import { t } from '@/i18n';
 import { useAction } from './page';
 import { PayArrow } from './pay-arrow';
 import { UpiPay } from './upi';
-import { amountText } from './words';
+import { amountText, keptWords } from './words';
 
 type Way = 'cash' | 'upi' | 'bank';
 /** Records a payment from the list of who pays whom. The full amount is filled in, and can be changed to what was really paid. */
@@ -43,7 +43,7 @@ function Body({ group, debt, onClose }: { group: Group; debt: CurrencyDebt; onCl
         throw new Error(r.message ?? t('That could not be saved.'));
       }
       if (left <= 0n && r.state === 'synced') wentWell();
-      toast(`${left > 0n ? t('Recorded. {amount} is still owed.', { amount: formatMoney(left, d.currency) }) : t('Recorded.')}${r.state === 'waiting' ? ` ${t('Waiting to sync.')}` : ''}`);
+      toast(`${left > 0n ? t('Recorded. {amount} is still owed.', { amount: formatMoney(left, d.currency) }) : t('Recorded.')}${r.state === 'waiting' ? ` ${keptWords()}` : ''}`);
       onClose();
     });
   };
@@ -55,7 +55,7 @@ function Body({ group, debt, onClose }: { group: Group; debt: CurrencyDebt; onCl
         <PayArrow g={g} from={d.from} to={d.to} size={56} word={t('paid')} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 18, paddingHorizontal: 18, backgroundColor: c.subtle }}>
           <Text variant="display" role="none" tone="textMuted" style={{ fontSize: 21.5 }}>{getCurrency(d.currency).symbol}</Text>
-          <Input bare aria-label={t('Amount')} value={typed} onChangeText={setTyped} inputMode="decimal" maxLength={18} selectTextOnFocus style={[{ flex: 1, minHeight: 72, fontSize: 35.9, fontFamily: 'Figtree_700Bold' }, tabular]} />
+          <Input bare aria-label={t('Amount')} value={typed} onChangeText={setTyped} inputMode="decimal" number="sum" maxLength={18} selectTextOnFocus style={[{ flex: 1, minHeight: 72, fontSize: 35.9, fontFamily: 'Figtree_700Bold' }, tabular]} />
         </View>
         <Text center testID="payment-effect" tone={amount > 0n && left <= 0n ? 'positive' : 'textMuted'} style={{ fontFamily: 'Figtree_600SemiBold' }}>{amount <= 0n ? t('{amount} is owed.', { amount: formatMoney(d.amountMinor, d.currency) }) : left === 0n ? t('This clears everything') : left > 0n ? t('{amount} will still be owed', { amount: formatMoney(left, d.currency) }) : t('This is {amount} more than what is owed', { amount: formatMoney(-left, d.currency) })}</Text>
         <Row gap={10}>{pick(t('Full'), d.amountMinor)}{half > 0n ? pick(t('Half'), half) : null}</Row>
