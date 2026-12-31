@@ -37,10 +37,10 @@ export const platform: Platform = {
     let was = true;
     const net = NetInfo.addEventListener((s) => {
       const now = s.isConnected !== false;
-      if (now !== was) callback();
+      if (now !== was) callback(true);
       was = now;
     });
-    const app = AppState.addEventListener('change', (s) => { if (s === 'active') callback(); });
+    const app = AppState.addEventListener('change', (s) => { if (s === 'active') callback(false); });
     return () => {
       net();
       app.remove();

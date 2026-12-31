@@ -30,6 +30,11 @@ export const ROLES = ['owner', 'write', 'read'] as const;
 export const EXPENSE_KINDS = ['expense', 'income', 'transfer'] as const;
 export const FREQUENCIES = ['daily', 'weekly', 'monthly', 'yearly'] as const;
 export const GROUP_COLORS = ['#4F46E5', '#0F766E', '#B45309', '#BE185D', '#0369A1', '#6D28D9', '#4D7C0F', '#9F1239'] as const;
+export const KHATA_KINDS = ['maid', 'landlord', 'milk', 'shop', 'gym', 'office', 'other'] as const;
+/** `due`: you owe this much more. `paid`: you paid it. `received`: they gave you money. */
+export const KHATA_ENTRY_KINDS = ['due', 'paid', 'received'] as const;
+export type KhataKind = (typeof KHATA_KINDS)[number];
+export type KhataEntryKind = (typeof KHATA_ENTRY_KINDS)[number];
 export type GroupType = (typeof GROUP_TYPES)[number];
 export type Role = (typeof ROLES)[number];
 export type Frequency = (typeof FREQUENCIES)[number];
@@ -135,6 +140,8 @@ export const zGroup = z.object({
   balances: z.array(z.object({ memberId: zId, currency: z.string(), amountMinor: zMinor })),
   debts: z.array(z.object({ from: zId, to: zId, currency: z.string(), amountMinor: zMinor })),
   lastExpenseOn: z.string().nullable(),
+  /** The last thing that happened in it. A list loaded with the same mark is still right, so it is not loaded again. */
+  changedAt: z.string().nullable().default(null),
 });
 export const zFriend = z.object({
   id: zId,
@@ -154,6 +161,8 @@ export const zProfile = z.object({
   email: z.string().nullable(),
   phone: z.string().nullable(),
   hasPassword: z.boolean(),
+  /** Signs in with Google. */
+  hasGoogle: z.boolean().default(false),
   createdAt: z.string(),
   defaultCurrency: z.string(),
   locale: z.string(),
@@ -186,6 +195,23 @@ export const zNotification = z.object({
 export const zNote = z.object({
   id: zId, groupId: zId, title: z.string(), body: z.string(), updatedByName: z.string(), updatedAt: z.string(), version: z.number(),
 });
+/** What one person keeps for themselves about a maid, a landlord, a gym and so on. Nobody else sees it. */
+export const zKhata = z.object({
+  id: zId, name: z.string(), kind: z.enum(KHATA_KINDS), phone: z.string().nullable(), note: z.string().nullable(), currency: z.string(), keepsBalance: z.boolean(),
+  /** Added by itself every month, on the day of `nextDueOn`. */
+  monthlyMinor: zMinor.nullable(), nextDueOn: z.string().nullable(), archivedAt: z.string().nullable(), updatedAt: z.string(), version: z.number(),
+  /** Above zero you owe them. Below zero you paid ahead, or they owe you. */
+  balanceMinor: zMinor,
+  /** Paid this month, less what came back. */
+  monthMinor: zMinor,
+});
+export const zKhataEntry = z.object({
+  id: zId, khataId: zId, kind: z.enum(KHATA_ENTRY_KINDS), amountMinor: zMinor, occurredOn: z.string(), note: z.string().nullable(),
+  /** Added by itself on a monthly date. */
+  auto: z.boolean(),
+  /** Part of the balance. What was noted while no balance was kept is not. */
+  counted: z.boolean(), createdAt: z.string(), version: z.number(),
+});
 export const zRecurring = z.object({
   id: zId, groupId: zId, frequency: z.enum(FREQUENCIES), interval: z.number(), startOn: z.string(), untilOn: z.string().nullable(), maxCount: z.number().nullable(), createdCount: z.number(),
   /** Null once the schedule has ended. */
@@ -212,6 +238,8 @@ export const zServerConfig = z.object({
   google: z.boolean(), email: z.boolean(), rates: z.boolean(), webUrl: z.string(),
   /** Phone sign-in needs the messaging service, or the test codes used in development. */
   phone: z.boolean(),
+  /** Notifications on phones need a Firebase key. */
+  push: z.boolean().default(false),
   /** Settings for the CodeImplants services the app talks to directly. None of them are secret. */
   platform: z.object({
     nexusUrl: z.string().nullable(), nexusKey: z.string().nullable(),
@@ -282,6 +310,13 @@ export const zSaveProfile = z.object({
   name: zName, defaultCurrency: zCurrency, locale: z.string().max(20), timezone: zTimezone, upiId: zUpiId.nullable(),
 });
 export const zSaveNote = z.object({ groupId: zId, title: z.string().trim().min(1, 'Enter a title.').max(120), body: z.string().max(10000), baseVersion });
+export const zSaveKhata = z.object({
+  name: zName, kind: z.enum(KHATA_KINDS), phone: zOptionalText(40), note: zOptionalText(500), currency: zCurrency, keepsBalance: z.boolean(),
+  monthlyMinor: zMinor.refine((v) => v > 0n, 'Enter an amount above zero.').nullable(), nextDueOn: zDate.nullable(), archived: z.boolean().default(false), baseVersion,
+}).refine((k) => (k.monthlyMinor === null) === (k.nextDueOn === null), 'Choose when the next amount is due.');
+export const zSaveKhataEntry = z.object({
+  khataId: zId, kind: z.enum(KHATA_ENTRY_KINDS), amountMinor: zMinor.refine((v) => v > 0n, 'Enter an amount above zero.'), occurredOn: zDate, note: zOptionalText(200), baseVersion,
+});
 export const zSaveComment = z.object({ expenseId: zId, body: z.string().trim().min(1, 'Write a comment.').max(2000) });
 export const zSaveRecurring = z.object({
   groupId: zId, frequency: z.enum(FREQUENCIES), interval: z.number().int().min(1).max(99).default(1), startOn: zDate, untilOn: zDate.nullable().default(null), maxCount: z.number().int().min(1).max(999).nullable().default(null),
@@ -340,6 +375,8 @@ export type Activity = z.output<typeof zActivity>;
 export type Comment = z.output<typeof zComment>;
 export type AppNotification = z.output<typeof zNotification>;
 export type Note = z.output<typeof zNote>;
+export type Khata = z.output<typeof zKhata>;
+export type KhataEntry = z.output<typeof zKhataEntry>;
 export type Recurring = z.output<typeof zRecurring>;
 export type Invite = z.output<typeof zInvite>;
 export type JoinPreview = z.output<typeof zJoinPreview>;
@@ -357,13 +394,16 @@ export type SaveExpense = z.output<typeof zSaveExpense>;
 export type SaveFriend = z.output<typeof zSaveFriend>;
 export type SaveProfile = z.output<typeof zSaveProfile>;
 export type SaveNote = z.output<typeof zSaveNote>;
+export type SaveKhata = z.output<typeof zSaveKhata>;
+export type SaveKhataEntry = z.output<typeof zSaveKhataEntry>;
 export type SaveRecurring = z.output<typeof zSaveRecurring>;
 export type SaveLiveSplit = z.output<typeof zSaveLiveSplit>;
 export type SearchFilter = Omit<z.output<typeof zSearch>, 'q' | 'before'>;
 
 // ---- Lists that load a page at a time -------------------------------------
 /** `next` goes back as `before` to get the page after this one. */
-export const zExpensePage = z.object({ expenses: z.array(zExpense), next: z.string().nullable() });
+/** `changedAt` is the group's, from just before the page was read. */
+export const zExpensePage = z.object({ expenses: z.array(zExpense), next: z.string().nullable(), changedAt: z.string().nullable().optional() });
 /** What a search found in all, not only on this page. Payments are left out, and money received counts as less spent. */
 export const zSearchPage = zExpensePage.extend({ totals: z.array(z.object({ currency: z.string(), amountMinor: zMinor, count: z.number() })) });
 export const zActivityPage = z.object({ activity: z.array(zActivity), next: z.string().nullable() });

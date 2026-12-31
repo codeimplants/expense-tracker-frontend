@@ -37,6 +37,13 @@ export function nextOccurrence(s: Schedule, after: string): string | null {
   }
 }
 
+/** The same day a month later. The 31st falls back to the last day of a short month, then returns to the 31st. */
+export function monthLater(date: string, day: number): string {
+  const [y = 0, m = 0] = date.split('-').map(Number);
+  const [year, month] = m === 12 ? [y + 1, 1] : [y, m + 1];
+  return `${pad(year, 4)}-${pad(month)}-${pad(Math.min(day, daysIn(year, month)))}`;
+}
+
 /** Today's date where the user lives. */
 export function todayIn(timezone: string, now = new Date()): string {
   try {

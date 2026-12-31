@@ -1,7 +1,7 @@
 import type { Group } from '@app/contract';
 import { myBalances, useExpenses, useGroup, useRecurring } from '@app/data';
 import { Redirect, useLocalSearchParams, useRouter } from '@app/nav';
-import { Avatar, Banner, Button, Empty, IconButton, List, ListRow, Row, Segments, Sheet, tabular, Text, useColors, useWide, Panel, SideColumn } from '@app/ui';
+import { Avatar, Banner, Button, Empty, IconButton, List, ListRow, Row, Segments, Sheet, tabular, Text, useColors, useWide, Panel, PinnedBar, SideColumn } from '@app/ui';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { t } from '@/i18n';
@@ -12,6 +12,7 @@ import { useArchive } from '@/components/archive';
 import { useExport } from '@/components/export';
 import { GroupNotes } from '@/components/group-notes';
 import { GroupTotals } from '@/components/group-totals';
+import { usePinnedTabs } from '@/components/pinned-tabs';
 import { Gate, Page, useAction } from '@/components/page';
 import { PaymentSheet } from '@/components/payment-sheet';
 import { openSettings, settingRow } from '@/components/settings-sheet';
@@ -105,7 +106,7 @@ function WhoIsComing({ g }: { g: Group }) {
 }
 function Menu({ g, open, onClose }: { g: Group; open: boolean; onClose: () => void }) {
   const router = useRouter();
-  const rules = useRecurring(g.id).data?.length ?? 0;
+  const rules = useRecurring(g.id, open).data?.length ?? 0;
   const [, save] = useExport({ groupId: g.id });
   const then = (work: () => void) => () => { onClose(); setTimeout(work, 280); };
   const go = (href: string) => then(() => router.push(href));
@@ -117,7 +118,7 @@ function Menu({ g, open, onClose }: { g: Group; open: boolean; onClose: () => vo
       <List>
         {settingRow('people-two', t('Members'), plural(activeMembers(g).length, 'person', 'people'), go(`/group/${g.id}/members`))}
         {settingRow('settings', t('Settings'), t('Currency, categories, how debts work'), go(`/group/${g.id}/settings`))}
-        {write ? settingRow('upload', t('Bring in old expenses'), t('From Splitwise or any other app'), go(`/group/${g.id}/import`)) : null}
+        {write ? settingRow('upload', t('Bring in old expenses'), t('From any other app'), go(`/group/${g.id}/import`)) : null}
         {settingRow('download', t('Export'), t('Excel or CSV file'), then(save))}
         {settingRow('archive', g.archivedAt ? t('Take out of the archive') : t('Archive'), g.archivedAt ? t('Show it with your other groups again') : t('Hide it only for you, keep everything'), then(archive))}
         {g.lastExpenseOn ? null : settingRow('comment', t('Notes'), t('Things everyone should know'), then(() => router.setParams({ tab: 'notes' })))}
@@ -139,6 +140,7 @@ export default function GroupPage() {
   const group = useGroup(id);
   const expenses = useExpenses(id);
   const [menu, setMenu] = useState(false);
+  const pin = usePinnedTabs(asked ?? '');
   const g = group.data;
   if (g?.hidden) {
     const other = g.members.find((m) => m.id !== g.myMemberId);
@@ -149,14 +151,16 @@ export default function GroupPage() {
   const tab: Tab = asked === 'totals' || asked === 'notes' || (asked === 'balances' && !wide) ? asked : 'expenses';
   const options = [{ key: 'expenses' as Tab, label: t('Expenses') }, ...(wide ? [] : [{ key: 'balances' as Tab, label: t('Balances') }]), { key: 'totals' as Tab, label: t('Totals') }, { key: 'notes' as Tab, label: t('Notes') }];
   const people = () => router.push(`/group/${id}/members`);
-  const tabs = <Segments<Tab> role="tablist" label={t('Parts of this group')} value={tab} onChange={(next) => router.setParams({ tab: next === 'expenses' ? undefined : next })} options={options} />;
+  const tabs = <Segments<Tab> role="tablist" label={t('Parts of this group')} value={tab} onChange={(next) => { pin.keep(); router.setParams({ tab: next === 'expenses' ? undefined : next }); }} options={options} />;
   // A new group on a phone has nothing to show in its tabs yet.
   const empty = !!g && !g.lastExpenseOn && !g.debts.length && expenses.data?.length === 0;
   const fresh = empty && !wide && tab === 'expenses';
+  const box = wide ? { width: 440, maxWidth: '100%' as const } : undefined;
+  const over = (below: number) => (!fresh ? <PinnedBar on={pin.pinned} opacity={pin.opacity} below={below}><View style={box}>{tabs}</View></PinnedBar> : null);
   const top = (g: Group) => (
-    <View style={{ gap: 14 }}>
+    <View onLayout={pin.onTop} style={{ gap: 14 }}>
       {wide ? null : <Head g={g} empty={empty} />}
-      {fresh ? null : <View style={wide ? { width: 440, maxWidth: '100%', marginBottom: tab === 'expenses' ? 14 : 0 } : { marginTop: 4 }}>{tabs}</View>}
+      {fresh ? null : <View onLayout={pin.onTabs} {...(pin.pinned ? { 'aria-hidden': true } : {})} style={wide ? { width: 440, maxWidth: '100%', marginBottom: tab === 'expenses' ? 14 : 0 } : { marginTop: 4 }}>{tabs}</View>}
       <TwiceHere g={g} />
       {g.joinRequests ? <Banner icon="add-person" action={{ label: t('Review'), onPress: people }}>{t('{count} to join', { count: plural(g.joinRequests, 'request') })}</Banner> : null}
       {g.archivedAt ? <Banner icon="archive">{t('You archived this group. The others in it still see it as before.')}</Banner> : null}
@@ -164,12 +168,12 @@ export default function GroupPage() {
   );
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
-      <Page tab back="/groups" {...(wide ? { title: g?.name ?? t('Group') } : { fade: 420 })} scroll={tab !== 'expenses'} picture={wide && g ? <GroupPicture g={g} size={52} /> : undefined}
+      <Page tab back="/groups" {...(wide ? { title: g?.name ?? t('Group') } : { fade: 420 })} scroll={tab !== 'expenses'} scrollRef={pin.page} onScroll={pin.onScroll} onContentSizeChange={pin.settle} over={over(0)} picture={wide && g ? <GroupPicture g={g} size={52} /> : undefined}
         actions={g ? <>{wide ? <><Button kind="neutral" small icon="add-person" label={t('Members')} onPress={people} />{canWrite(g) && g.debts.length ? <Button small label={t('Settle up')} onPress={() => router.push(`/group/${id}/settle`)} /> : null}</> : <IconButton name="add-person" label={t('Members')} onPress={people} />}<IconButton name="more" label={t('Group menu')} onPress={() => setMenu(true)} /></> : null}>
         <Gate of={group}>
           {(g) => tab === 'expenses' ? (
             <ExpenseList
-              expenses={expenses.data ?? NONE} loadMore={expenses.loadMore} loadingMore={expenses.loadingMore} group={g} onOpen={(e) => (wide ? router.setParams({ expense: e }) : router.push(`/expense/${e}`))} selected={expense} header={top(g)}
+              expenses={expenses.data ?? NONE} loadMore={expenses.loadMore} loadingMore={expenses.loadingMore} group={g} onOpen={(e) => (wide ? router.setParams({ expense: e }) : router.push(`/expense/${e}`))} selected={expense} header={top(g)} listRef={pin.list} onScroll={pin.onScroll} onContentSizeChange={pin.settle} over={over}
               empty={fresh ? <WhoIsComing g={g} /> : expenses.data ? (
                 <Empty icon="receipt" title={t('No expenses yet')} body={activeMembers(g).length > 1 ? t('Add the first one and the balance is worked out for you.') : t('You’re the only one here. Add people first, then share costs.')}>
                   {activeMembers(g).length > 1 ? null : <Button icon="add-person" label={t('Add people')} onPress={() => router.push(`/group/${id}/members`)} />}

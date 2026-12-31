@@ -10,7 +10,7 @@ import ts from 'typescript';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Names and sentences kept outside the place that shows them. */
-const TABLES = new Set(['METHODS', 'HELP', 'TYPES', 'UNIT_NAMES', 'EVERY', 'EVERY_N', 'ROLE_NAMES', 'KINDS', 'VERB', 'PAYMENT', 'OPS', 'TABS', 'TOO_LARGE', 'ICONS', 'COLOURS', 'COLOUR_NAMES', 'SERVER', 'CHANGE_LABELS', 'CHANGE_VALUES', 'SPLIT_NAMES', 'own']);
+const TABLES = new Set(['METHODS', 'HELP', 'TYPES', 'UNIT_NAMES', 'EVERY', 'EVERY_N', 'ROLE_NAMES', 'KINDS', 'VERB', 'PAYMENT', 'OPS', 'TABS', 'ENTRY', 'TOO_LARGE', 'ICONS', 'COLOURS', 'COLOUR_NAMES', 'SERVER', 'CHANGE_LABELS', 'CHANGE_VALUES', 'SPLIT_NAMES', 'own']);
 const COMMON_CURRENCIES = 11;
 const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(path.join(dir, f.name)) : /\.tsx?$/.test(f.name) ? [path.join(dir, f.name)] : []));
 const parse = (file) => ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -48,7 +48,7 @@ export function allTexts() {
     };
     walk(parse(file));
   }
-  for (const x of ['group', 'expense', 'person', 'friend', 'photo', 'comment', 'note', 'invite', 'bill', 'repeating expense', 'user']) { texts.delete(x === 'user' ? 'user' : ''); texts.add(`That ${x} was not found, or you do not have access.`); }
+  for (const x of ['group', 'expense', 'person', 'friend', 'photo', 'comment', 'note', 'invite', 'bill', 'repeating expense', 'user', 'khata', 'entry']) { texts.delete(x === 'user' ? 'user' : ''); texts.add(`That ${x} was not found, or you do not have access.`); }
   // One day, week, month or year: the names above without their last letter. And the kinds of extra on a bill.
   for (const x of ['Day', 'Week', 'Month', 'Year', 'tip', 'tax', 'discount']) texts.add(x);
   const list = /const LIST = `([^`]*)`/.exec(fs.readFileSync(path.join(root, 'src/shared/money/currency.ts'), 'utf8'))[1];

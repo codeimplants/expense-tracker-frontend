@@ -44,7 +44,8 @@ export function Sidebar() {
       <Pressable role="link" aria-label={t('Home')} onPress={go('/')} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 8 }}><Logo small /></Pressable>
       <Button icon="plus" label={t('Add expense')} hint={t('Keyboard shortcut: N')} onPress={add} />
       <ScrollView style={{ flex: 1, marginHorizontal: -4 }} contentContainerStyle={{ gap: 4, paddingHorizontal: 4 }} showsVerticalScrollIndicator={false}>
-        {TABS.map(([tab, href, i]) => <Item key={tab} left={icon(i, front === tab)} label={t(tab)} active={front === tab} onPress={go(href)} {...(tab === 'Activity' && unread ? { say: `${t(tab)}, ${t('{n} new', { n: unread })}`, right: <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, justifyContent: 'center', backgroundColor: c.brand }}><Text variant="tab" center tone="onBrand">{unread > 99 ? '99+' : unread}</Text></View> } : {})} />)}
+        {TABS.map(([tab, href, i]) => <Item key={tab} left={icon(i, front === tab)} label={t(tab)} active={front === tab} onPress={go(href)} />)}
+        <Item left={icon('bell', name === 'Activity')} label={t('Activity')} active={name === 'Activity'} onPress={go('/activity')} {...(unread ? { say: `${t('Activity')}, ${t('{n} new', { n: unread })}`, right: <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, justifyContent: 'center', backgroundColor: c.brand }}><Text variant="tab" center tone="onBrand">{unread > 99 ? '99+' : unread}</Text></View> } : {})} />
         <Item left={icon('settings', name === 'Account')} label={t('App settings')} active={name === 'Account'} onPress={openSettings} />
         {groups.length ? <Text variant="small" tone="textMuted" style={{ paddingHorizontal: 12, paddingTop: 14, paddingBottom: 4 }}>{t('Your groups')}</Text> : null}
         {groups.map((g) => {

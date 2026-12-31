@@ -1,9 +1,8 @@
 import { zPhone, type OtpSent } from '@app/contract';
-import { currentProfile, messageOf, saveProfile, sendCode, signInWithCode } from '@app/data';
+import { messageOf, sendCode, signInWithCode } from '@app/data';
 import { Button, ErrorText, Field, Text } from '@app/ui';
 import { useState, type ReactNode } from 'react';
 import { t } from '@/i18n';
-import { needsName } from './ask-name';
 import { CodeEntry } from './code-entry';
 import { guessCurrency } from './pickers';
 
@@ -12,13 +11,12 @@ export interface Sent {
   otp: OtpSent;
 }
 /** A number, then the code sent to it. A new number gets an account, so signing in and joining work the same way. */
-export function usePhoneSignIn(name?: string) {
+export function usePhoneSignIn() {
   const [phone, setPhone] = useState('');
   const [sent, setSent] = useState<Sent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const send = async () => {
-    if (name !== undefined && !name.trim()) return setError(t('Enter your name.'));
     const p = zPhone.safeParse(phone);
     if (!p.success) return setError(t(p.error.issues[0]!.message));
     setBusy(true);
@@ -32,8 +30,6 @@ export function usePhoneSignIn(name?: string) {
   };
   const enter = async (code: string) => {
     await signInWithCode({ challengeId: sent!.otp.challengeId, code, currency: guessCurrency() });
-    const profile = currentProfile();
-    if (name?.trim() && profile && needsName(profile.name)) await saveProfile({ name: name.trim(), defaultCurrency: profile.defaultCurrency, locale: profile.locale, timezone: profile.timezone, upiId: profile.upiId }).catch(() => {});
   };
   const form: ReactNode = (
     <>

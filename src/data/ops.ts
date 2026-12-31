@@ -7,7 +7,7 @@ import type { QueuedChange } from './queue';
  * wait on the device, be shown before the server has it, and be sent later.
  */
 export interface Op {
-  kind: 'group' | 'member' | 'role' | 'reminders' | 'archive' | 'category' | 'friend' | 'comment' | 'note' | 'recurring' | 'receipt' | 'photo' | 'profile' | 'memory' | 'read';
+  kind: 'group' | 'member' | 'role' | 'reminders' | 'archive' | 'category' | 'friend' | 'comment' | 'note' | 'recurring' | 'khata' | 'khata-entry' | 'receipt' | 'photo' | 'profile' | 'memory' | 'read';
   act: 'save' | 'delete' | 'restore' | 'leave' | 'link';
   /** What it changes. */
   id: string;
@@ -69,6 +69,11 @@ export function callOf(op: Op): Call {
     case 'note.delete': return { method: 'DELETE', path: versioned(`/v1/notes/${id}`, version) };
     case 'recurring.save': return { method: 'PUT', path: `/v1/recurring/${id}`, body: save };
     case 'recurring.delete': return { method: 'DELETE', path: versioned(`/v1/recurring/${id}`, version) };
+    case 'khata.save': return { method: 'PUT', path: `/v1/khatas/${id}`, body: save };
+    case 'khata.delete': return { method: 'DELETE', path: versioned(`/v1/khatas/${id}`, version) };
+    case 'khata.restore': return { method: 'POST', path: `/v1/khatas/${id}/restore`, body: {} };
+    case 'khata-entry.save': return { method: 'PUT', path: `/v1/khata-entries/${id}`, body: { ...save, was: undefined, counted: undefined } };
+    case 'khata-entry.delete': return { method: 'DELETE', path: versioned(`/v1/khata-entries/${id}`, version) };
     case 'receipt.save': return { method: 'PUT', path: `/v1/attachments/${id}?groupId=${g}&expenseId=${String(op.body.expenseId)}` };
     case 'receipt.link': return { method: 'POST', path: `/v1/expenses/${id}/attachments`, body: op.body };
     case 'receipt.delete': return { method: 'DELETE', path: `/v1/attachments/${id}` };

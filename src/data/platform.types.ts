@@ -26,7 +26,8 @@ export interface Platform {
   device: string | null;
   randomFill(bytes: Uint8Array): Uint8Array;
   /** The connection came or went, or the app is in front again. */
-  onConnection(callback: () => void): () => void;
+  /** `network` is false when only the app itself came back to the front. */
+  onConnection(callback: (network: boolean) => void): () => void;
   /** Runs one at a time across every open tab of the same browser. */
   alone<T>(name: string, work: () => Promise<T>): Promise<T>;
   files: Files;

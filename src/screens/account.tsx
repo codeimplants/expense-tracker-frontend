@@ -3,7 +3,7 @@ import { useWaiting, useServerConfig, useSession } from '@app/data';
 import { CURRENCIES } from '@app/money';
 import { useRouter } from '@app/nav';
 import { appInfo, checkForUpdate, useHelp } from '@app/sdk';
-import { Avatar, Button, Card, IconButton, List, Row, Switch, Text, useOverlays } from '@app/ui';
+import { Avatar, Banner, Button, Card, IconButton, List, Row, Switch, Text, useOverlays } from '@app/ui';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { language, LANGUAGES, t } from '@/i18n';
@@ -37,11 +37,12 @@ export default function Account() {
           <IconButton name="edit" label={t('Edit your profile')} fill="transparent" onPress={go('/profile')} />
         </Row>
       </Card>
+      {!profile.phone && !profile.hasGoogle ? <Banner icon="alert" tone="warning">{t('Add your phone number under Sign-in and security. You need it to sign in again.')}</Banner> : null}
       <ThemePicker />
       <List>
         {settingRow('banknote', t('Currency and UPI'), `${currency ? `${currency.symbol} ${currency.code}` : profile.defaultCurrency}${profile.upiId ? ` · ${t('UPI ID added')}` : ''}`, go('/profile'))}
         {settingRow('language', t('Language'), LANGUAGES.find((l) => l.key === language())!.name, () => setLanguages(true))}
-        {settingRow('key', t('Sign-in and security'), t('Email, phone, password and devices'), go('/security'))}
+        {settingRow('key', t('Sign-in and security'), t('Phone, Google and devices'), go('/security'))}
         {settingRow('refresh', t('Saved on this device'), savedWords(queue.length), go('/sync'))}
       </List>
       <Card><Switch label={t('App lock')} help={t('Asks for your face, fingerprint or PIN when the app opens.')} value={lock.on} onChange={lock.change} disabled={lock.busy} /></Card>
@@ -54,7 +55,7 @@ export default function Account() {
         <>
           <Section title={t('What this server can do')} />
           <List>
-            {fact('mail', t('Email'), config.email ? t('On. Used for reminders and password resets.') : t('Not set up. Reminders use your share sheet instead.'))}
+            {fact('mail', t('Email'), config.email ? t('On. Used for reminders.') : t('Not set up. Reminders use your share sheet instead.'))}
             {fact('transfer', t('Exchange rates'), config.rates ? t('Rates by Exchange Rate API. You can change any rate.') : t('Not set up. You can type rates yourself.'))}
           </List>
         </>

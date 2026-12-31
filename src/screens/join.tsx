@@ -15,9 +15,8 @@ function Join() {
   const next = encodeURIComponent(`/join/${token}`);
   if (status === 'signedIn') return <Preview token={token} />;
   return (
-    <Wall title={t('You’ve been invited')} body={t('Someone wants to share expenses with you on {APP_NAME}. Create an account or sign in, and you’ll come straight back here.', { APP_NAME })}>
-      <Button label={t('Create an account')} onPress={() => router.push(`/sign-up?next=${next}`)} />
-      <Button kind="plain" label={t('I already have an account')} onPress={() => router.push(`/sign-in?next=${next}`)} />
+    <Wall title={t('You’ve been invited')} body={t('Someone wants to share expenses with you on {APP_NAME}. Sign in, and you’ll come straight back here.', { APP_NAME })}>
+      <Button label={t('Continue')} onPress={() => router.push(`/sign-in?next=${next}`)} />
     </Wall>
   );
 }

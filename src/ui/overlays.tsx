@@ -177,7 +177,8 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={value}>
       <Shown.Provider value={shown}>{children}</Shown.Provider>
-      <Modal visible={present} aria-label={shownAsk?.title} transparent animationType="none" onRequestClose={() => finish(null)} statusBarTranslucent navigationBarTranslucent>
+      {/* Made anew for each question. In a browser it would otherwise open behind a sheet that opened after the app did. */}
+      {present ? <Modal visible aria-label={shownAsk?.title} transparent animationType="none" onRequestClose={() => finish(null)} statusBarTranslucent navigationBarTranslucent>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, pointerEvents: ask ? 'auto' : 'none' }}>
           <Move on={!!ask} from={{ opacity: 0 }} ms={OUT} style={{ ...FULL, backgroundColor: c.scrim }} />
           <Pressable aria-label={t('Close')} onPress={() => finish(null)} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }} tabIndex={-1} />
@@ -189,7 +190,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
             </View></InCard>
           </Move>
         </View>
-      </Modal>
+      </Modal> : null}
     </Context.Provider>
   );
 }

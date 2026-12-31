@@ -1,13 +1,12 @@
 import { APP_NAME } from '@app/contract';
-import { signOut, useDeviceSetting, useSession, waitingChanges } from '@app/data';
+import { mayLoseAccount, signOut, useDeviceSetting, useSession, waitingChanges } from '@app/data';
 import { Store, useStore } from '@app/data/store';
-import { Fade, Icon, Text, useColors, useOverlays } from '@app/ui';
+import { useOverlays } from '@app/ui';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Pressable, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppState } from 'react-native';
 import { t } from '@/i18n';
 import { enroll, lockAllowed, phoneHasLock, unlock } from './device-lock';
-import { Mark } from './logo';
+import { LockScreen, type LockState } from './lock-screen';
 import { useAction } from './page';
 
 const AWAY_MS = 30_000;
@@ -36,21 +35,26 @@ export function useLockSetting(): { on: boolean; busy: boolean; change: (on: boo
 export function AppLock({ children }: { children: ReactNode }) {
   const { value: on, ready, set } = useDeviceSetting(LOCK, false);
   const { confirm } = useOverlays();
-  const signedIn = useSession().status === 'signedIn';
-  const c = useColors();
-  const insets = useSafeAreaInsets();
+  const { status, profile } = useSession();
+  const signedIn = status === 'signedIn';
   const [locked, setLocked] = useState(true);
   const [hidden, setHidden] = useState(false);
+  const [state, setState] = useState<LockState>('ready');
   const left = useRef<number | null>(null);
   const asking = useRef(false);
   const active = on && signedIn;
 
-  const ask = useCallback(async () => {
+  /** `pressed` when the person asked for it. Only then does it say that it did not work: browsers refuse to ask by themselves. */
+  const ask = useCallback(async (pressed = false) => {
     if (asking.current) return;
     asking.current = true;
+    setState('asking');
+    let ok = false;
     try {
-      if (await unlock(t('Unlock {APP_NAME}', { APP_NAME }))) setLocked(false);
+      ok = await unlock(t('Unlock {APP_NAME}', { APP_NAME }));
+      if (ok) setLocked(false);
     } finally {
+      setState(ok || !pressed ? 'ready' : 'failed');
       asking.current = false;
     }
   }, []);
@@ -83,7 +87,7 @@ export function AppLock({ children }: { children: ReactNode }) {
 
   /** The way out when the phone's own lock no longer works here. */
   const leave = async () => {
-    const sure = await confirm({ title: t('Sign out?'), body: waitingChanges() ? t('Changes on this device that have not reached the server will be lost.') : t('Saved data is removed from this device. Your account and groups stay as they are.'), confirm: t('Sign out'), danger: waitingChanges() > 0 });
+    const sure = await confirm({ title: t('Sign out?'), body: mayLoseAccount() ? t('This account has no phone number or Google sign-in yet, so you may not be able to get back in. Unlock the app and add your phone number first.') : waitingChanges() ? t('Changes on this device that have not reached the server will be lost.') : t('Saved data is removed from this device. Your account and groups stay as they are.'), confirm: t('Sign out'), danger: mayLoseAccount() || waitingChanges() > 0 });
     if (!sure) return;
     await signOut();
     await set(false);
@@ -97,15 +101,7 @@ export function AppLock({ children }: { children: ReactNode }) {
     <>
       {ready && !(active && locked) ? children : null}
       {cover ? (
-        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: c.bg, paddingHorizontal: 24, paddingBottom: insets.bottom + 24, paddingTop: insets.top }}>
-          <Fade height="100%" />
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <View style={{ marginBottom: 16 }}><Mark size={72} /></View>
-            <Text variant="display" center>{t('{app} is locked', { app: APP_NAME })}</Text>
-            <Text center>{t('Use your face, fingerprint or phone PIN.')}</Text>
-          </View>
-          {locked ? <><Pressable role="button" onPress={() => void ask()} style={({ pressed }) => ({ minHeight: 54, borderRadius: 18, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.brand, opacity: pressed ? 0.8 : 1 })}><Icon name="fingerprint" size={20} color={c.onBrand} /><Text variant="strong" tone="onBrand">{t('Unlock')}</Text></Pressable><Pressable role="button" onPress={() => void leave()} style={{ minHeight: 48, marginTop: 8, alignItems: 'center', justifyContent: 'center' }}><Text variant="strong">{t('Sign out instead')}</Text></Pressable></> : null}
-        </View>
+        <LockScreen curtain={!locked} name={profile?.name ?? ''} id={`u_${profile?.userId ?? ''}`} state={state} onUnlock={() => void ask(true)} onLeave={() => void leave()} />
       ) : null}
     </>
   );

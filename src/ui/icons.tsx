@@ -102,11 +102,13 @@ import Divide from 'lucide-react-native/icons/divide';
 import Coins from 'lucide-react-native/icons/coins';
 import ServerOff from 'lucide-react-native/icons/server-off';
 import Compass from 'lucide-react-native/icons/compass';
+import BriefcaseBusiness from 'lucide-react-native/icons/briefcase-business';
+import NotebookText from 'lucide-react-native/icons/notebook-text';
 import type { ComponentType } from 'react';
 import { useColors } from './theme';
 
 const ICONS = {
-  'arrow-back': ArrowLeft, more: EllipsisVertical, dots: Ellipsis, language: Languages, sun: Sun, moon: Moon, friends: Contact, 'people-two': UsersRound, question: CircleQuestionMark, 'arrow-right': ArrowRight, history: History, help: LifeBuoy, backspace: Delete, 'check-all': CheckCheck, eye: Eye, 'eye-off': EyeOff, divide: Divide, coins: Coins, server: ServerOff, compass: Compass,
+  'arrow-back': ArrowLeft, more: EllipsisVertical, dots: Ellipsis, language: Languages, sun: Sun, moon: Moon, friends: Contact, 'people-two': UsersRound, question: CircleQuestionMark, 'arrow-right': ArrowRight, history: History, help: LifeBuoy, backspace: Delete, 'check-all': CheckCheck, eye: Eye, 'eye-off': EyeOff, divide: Divide, coins: Coins, server: ServerOff, compass: Compass, briefcase: BriefcaseBusiness, khata: NotebookText,
   banknote: Banknote, calculator: Calculator, globe: Globe, key: KeyRound, mail: Mail, computer: Monitor, 'party-popper': PartyPopper, call: Phone, tag: Tag, upload: Upload,
   activity: Activity, archive: Archive, transfer: ArrowLeftRight, baby: Baby, 'bed-double': BedDouble, bell: Bell, calendar: CalendarDays, camera: Camera, 'car-taxi-front': CarTaxiFront,
   car: Car, chart: ChartColumn, check: Check, down: ChevronDown, back: ChevronLeft, next: ChevronRight, alert: CircleAlert, clapperboard: Clapperboard, offline: CloudOff, clock: Clock, coffee: Coffee,

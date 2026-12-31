@@ -1,4 +1,4 @@
-import { useFriends, useGroups, useLatest, useOverall, useSession, type Latest, type Person } from '@app/data';
+import { useFriends, useGroups, useLatest, useNotifications, useOverall, useSession, type Latest, type Person } from '@app/data';
 import { formatMoney } from '@app/money';
 import { useRouter } from '@app/nav';
 import { cardFill, Avatar, Button, dateText, Icon, IconButton, IconTile, List, ListRow, Row, tabular, Text, useColors, useWide, type IconName } from '@app/ui';
@@ -132,6 +132,7 @@ export default function Home() {
   const groups = useGroups();
   const people = useFriends().data?.filter((p) => p.balances.length).sort((a, b) => (size(a) > size(b) ? -1 : 1)) ?? [];
   const recent = useLatest(20);
+  const unread = useNotifications().unread;
   const latest = recent?.slice(0, wide ? 5 : 3);
   const link = (label: string, href: string) => <Button kind="plain" small label={label} onPress={() => router.navigate(href)} style={{ paddingHorizontal: 8, marginRight: -4 }} />;
   const hello = t('Hi {name}', { name: profile?.name.trim().split(/\s+/)[0] ?? '' });
@@ -150,13 +151,13 @@ export default function Home() {
     <View style={{ gap: 14, flex: wide ? 2 : undefined, minWidth: 0 }}>
       {people.length ? <><Section title={t('To settle')} action={link(t('Settle up'), '/settle')} /><List>{people.slice(0, wide ? 5 : 3).map((p) => <ToSettle key={p.key} p={p} />)}</List></> : null}
       {wide ? null : mine}
-      {latest?.length ? <><Section title={t('Latest')} action={link(t('See all'), '/activity')} /><List>{latest.map(({ expense, group }) => <ExpenseRow key={expense.id} expense={expense} group={group} showGroup={groupTitle(group)} onPress={(id) => router.push(`/expense/${id}`)} />)}</List></> : null}
+      {latest?.length ? <><Section title={t('Latest')} action={link(t('See all'), '/activity?tab=all')} /><List>{latest.map(({ expense, group }) => <ExpenseRow key={expense.id} expense={expense} group={group} showGroup={groupTitle(group)} onPress={(id) => router.push(`/expense/${id}`)} />)}</List></> : null}
     </View>
   );
   return (
     <Page tab {...(sums && first ? { fade: 400 } : {})}
       head={wide ? <Text variant="display" numberOfLines={1}>{hello}</Text> : <Pressable role="link" aria-label={t('Your account')} onPress={() => router.push('/account')} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}>{profile ? <Avatar name={profile.name} id={`u_${profile.userId}`} /> : null}<Text variant="title" numberOfLines={1} style={{ flex: 1, fontSize: 16.2 }}>{hello}</Text></Pressable>}
-      actions={<>{wide ? <Button kind="neutral" small icon="chart" label={t('Your spending')} onPress={() => router.push('/spending')} /> : <IconButton name="chart" label={t('Your spending')} onPress={() => router.push('/spending')} />}{wide ? null : <IconButton name="settings" label={t('App settings')} onPress={openSettings} />}</>}>
+      actions={<>{wide ? <Button kind="neutral" small icon="chart" label={t('Your spending')} onPress={() => router.push('/spending')} /> : <IconButton name="chart" label={t('Your spending')} onPress={() => router.push('/spending')} />}<IconButton name="bell" label={t('Activity')} badge={unread} onPress={() => router.push('/activity')} />{wide ? null : <IconButton name="settings" label={t('App settings')} onPress={openSettings} />}</>}>
       <Gate of={overall}>
         {(sums) => (
           <>

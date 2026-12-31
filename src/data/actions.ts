@@ -3,7 +3,7 @@ import {
   type SaveFriend, type SaveGroup, type SaveLiveSplit, type SaveMember, type SaveNote, type SaveRecurring, type Wire,
 } from '@app/contract';
 import type { z } from 'zod';
-import { cachedGroups, loadedExpenses, queryClient, queue, refreshGroup } from './client';
+import { cachedGroups, loadedExpenses, queryClient, queue, refreshSoon } from './client';
 import { apiBase, authHeaders, isOffline, request } from './http';
 import { draftRecord } from './overlay';
 import { perform } from './perform';
@@ -73,7 +73,7 @@ export async function undoBatch(batchId: string): Promise<void> {
     return;
   }
   const r = await request<{ groupIds: string[] }>('DELETE', `/v1/batches/${batchId}`);
-  r.groupIds.forEach((g) => refreshGroup(g));
+  r.groupIds.forEach((g) => refreshSoon(g));
 }
 export const retryChange = (id: string, overVersion?: number) => queue.retry(id, overVersion);
 export async function discardChange(id: string): Promise<void> {
@@ -112,7 +112,7 @@ export async function countRecords(groupId: string, memberId: string): Promise<n
 export async function takeOver(groupId: string, memberId: string): Promise<void> {
   await request('POST', `/v1/groups/${groupId}/members/${memberId}/take-over`, { body: {}, timeoutMs: 60_000 });
   await queryClient.invalidateQueries({ queryKey: ['overview'] });
-  refreshGroup(groupId);
+  refreshSoon(groupId);
 }
 /** Only for the person who does it. Everyone else keeps the group where it is. */
 export async function setArchived(groupId: string, archived: boolean): Promise<void> {
@@ -125,7 +125,7 @@ export async function leaveGroup(id: string): Promise<void> {
 export async function convertGroup(id: string, body: { currency: string; rates: Record<string, { rate: string; date: string; source: string }>; baseVersion: number } | { keepSeparate: true; baseVersion: number }): Promise<void> {
   await request('POST', `/v1/groups/${id}/convert`, { body });
   await queryClient.invalidateQueries({ queryKey: ['overview'] });
-  refreshGroup(id);
+  refreshSoon(id);
 }
 export const lookUpRate = (from: string, to: string) => request<{ rate: { rate: string; date: string; source: string } | null }>('GET', `/v1/rates?from=${from}&to=${to}`).then((r) => r.rate);
 
@@ -142,7 +142,7 @@ export async function openDirectGroup(memberId: string): Promise<string> {
 }
 export async function connectFriend(id: string): Promise<number> {
   const r = await request<{ connected: number }>('POST', `/v1/friends/${id}/connect`, { body: {} });
-  refreshGroup();
+  refreshSoon();
   return r.connected;
 }
 export const sendReminder = (body: { groupId: string; memberId: string; message: string }) =>
@@ -233,7 +233,7 @@ export async function uploadReceipt(groupId: string, image: PickedImage, expense
   const form = new FormData();
   await platform.addFile(form, image);
   await request('PUT', `/v1/attachments/${id}?groupId=${groupId}${expenseId ? `&expenseId=${expenseId}` : ''}`, { form, timeoutMs: 60_000 });
-  if (expenseId) refreshGroup(groupId);
+  if (expenseId) refreshSoon(groupId);
   return id;
 }
 /** Adds photos that are already on the server to an expense. */
@@ -393,7 +393,7 @@ export async function stopPublicLink(groupId: string): Promise<void> {
 /** Changes the rate of every expense in one currency, or only of those between two dates. */
 export async function changeRates(groupId: string, body: BulkRate, baseVersion: number): Promise<number> {
   const r = await request<{ changed: number }>('POST', `/v1/groups/${groupId}/rates?version=${baseVersion}`, { body, timeoutMs: 60_000 });
-  refreshGroup(groupId);
+  refreshSoon(groupId);
   return r.changed;
 }
 export async function importExpenses(groupId: string, batchId: string, expenses: readonly SaveExpense[]): Promise<{ added: number; skipped: number }> {
@@ -403,7 +403,7 @@ export async function importExpenses(groupId: string, batchId: string, expenses:
     added += r.added;
     skipped += r.skipped;
   }
-  refreshGroup(groupId);
+  refreshSoon(groupId);
   return { added, skipped };
 }
 export const groupName = (id: string) => cachedGroups().find((g) => g.id === id)?.name ?? '';

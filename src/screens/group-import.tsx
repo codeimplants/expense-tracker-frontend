@@ -46,7 +46,7 @@ function Choose({ g }: { g: Group }) {
         <Text>{t('2. Choose that file here. It ends in .csv or .xlsx.')}</Text>
         <Text>{t('3. Check the columns and who is who, then import. You can undo it afterwards.')}</Text>
       </Stack></Card>
-      <Text variant="small" tone="textMuted">{t('Works with Splitwise, and with any app or spreadsheet that has a row for each expense with its date and amount. Receipts and comments are not in such files.')}</Text>
+      <Text variant="small" tone="textMuted">{t('Works with any app or spreadsheet that has a row for each expense with its date and amount. Receipts and comments are not in such files.')}</Text>
       <Button icon="upload" label={t('Choose a file')} busy={busy} onPress={open} />
     </Stack>
   );

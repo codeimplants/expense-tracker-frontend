@@ -17,6 +17,8 @@ const OPS: Record<string, string> = {
   'category.new': 'Add the category “{name}”', 'category.save': 'Change the category “{name}”', 'category.delete': 'Delete the category “{name}”', 'friend.new': 'Add {name} as a friend', 'friend.save': 'Change the details of {name}',
   'comment.new': 'Add a comment', 'comment.save': 'Add a comment', 'comment.delete': 'Delete a comment', 'note.new': 'Add the note “{name}”', 'note.save': 'Change the note “{name}”', 'note.delete': 'Delete the note “{name}”',
   'recurring.new': 'Set up the repeating expense “{name}”', 'recurring.save': 'Change the repeating expense “{name}”', 'recurring.delete': 'Stop the repeating expense “{name}”',
+  'khata.new': 'Add the khata “{name}”', 'khata.save': 'Change the khata “{name}”', 'khata.delete': 'Delete the khata “{name}”', 'khata.restore': 'Restore the khata “{name}”',
+  'khata-entry.new': 'Add an entry to “{name}”', 'khata-entry.save': 'Change an entry in “{name}”', 'khata-entry.delete': 'Delete an entry from “{name}”',
   'receipt.new': 'Add a receipt', 'receipt.save': 'Add a receipt', 'receipt.link': 'Add a receipt', 'receipt.delete': 'Remove a receipt', 'photo.new': 'Change the photo of “{name}”', 'photo.delete': 'Remove the photo of “{name}”', 'profile.save': 'Change your profile',
 };
 const actOf = (op: Op) => (op.isNew && op.act === 'save' ? 'new' : op.kind === 'member' && op.body.active === false ? 'delete' : op.kind === 'archive' && !op.body.archived ? 'back' : op.act);

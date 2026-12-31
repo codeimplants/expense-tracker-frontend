@@ -1,11 +1,13 @@
 import {
   addCustomCategories, zActivityPage, zComment, zConvertPreview, zExpense, zExplain, zFriend, zGroup, zInvite, zInvitePreview, zJoinPreview, zJoinRequest, zLiveSplit, zNote, zNotificationPage, zRecurring, zSaveRecurring, zSearchPage, zSpending, zTotals,
-  type Activity, type Expense, type ExpenseWire, type Explain, type Friend, type Group, type GroupType, type GroupWire, type LiveSplit, type Member, type SearchFilter, type Synced, type SyncState,
+  type Activity, type Expense, type ExpensePageWire, type ExpenseWire, type Explain, type Friend, type Group, type GroupType, type GroupWire, type LiveSplit, type Member, type SearchFilter, type Synced, type SyncState,
 } from '@app/contract';
 import { countedExpense, type CurrencyDebt } from '@app/money';
 import { useInfiniteQuery, useQuery, type UseInfiniteQueryResult, type UseQueryResult } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { loadedExpenses, queryClient, queue } from './client';
+import { useOnScreen } from '@/nav/on-screen';
+import { live as listening, staleTime } from './fresh';
 import { connected, isOffline, online, request } from './http';
 import { overlay, synced, withQueued, type OverviewWire } from './overlay';
 import { addUp, mainFirst, myBalances, peopleFrom, type CurrencyAmount, type Person } from './people';
@@ -37,7 +39,7 @@ const loadedList = <T,>(q: UseInfiniteQueryResult<unknown>, data: T[] | undefine
   loadMore: q.hasNextPage && !q.isFetchingNextPage ? () => void q.fetchNextPage() : null, loadingMore: q.isFetchingNextPage,
 });
 const useGet = <T,>(key: readonly unknown[], path: string, decode: (d: unknown) => T, opts: { enabled?: boolean; refetchInterval?: number } = {}): Loaded<T> => {
-  const q = useQuery({ queryKey: key, queryFn: () => request('GET', path), select: decode, ...opts });
+  const q = useQuery({ queryKey: key, queryFn: () => request('GET', path), select: decode, subscribed: useOnScreen(), ...opts });
   return loaded(q, q.data);
 };
 const query = (o: Record<string, string | null | undefined>): string => {
@@ -102,10 +104,18 @@ const spending = (d: unknown) => zSpending.parse(d);
 const preview = (d: unknown) => zConvertPreview.parse(d);
 const invite = (d: unknown) => zInvitePreview.parse(d);
 
-interface RawPage {
-  expenses: ExpenseWire[];
-  next: string | null;
-}
+type RawPage = ExpensePageWire;
+/**
+ * At the start the overview is still on its way, and it will say which lists are out of date. After that a list is as
+ * fresh as the overview, as long as the server announces changes.
+ */
+const listStaleTime = (q: Parameters<typeof staleTime>[0]): number => {
+  const o = queryClient.getQueryState(['overview']);
+  return o?.fetchStatus === 'fetching' || o?.isInvalidated || listening.get() ? Infinity : staleTime(q);
+};
+/** Whether the list this expense is in still counts as fresh. Then the expense in it does too. */
+const listedFresh = (id: string): boolean => queryClient.getQueryCache().findAll({ queryKey: ['expenses'] })
+  .some((q) => (q.state.data as { pages: RawPage[] } | undefined)?.pages.some((p) => p.expenses.some((e) => e.id === id)) && !q.isStaleByTime(listStaleTime(q)));
 const expensesQuery = (groupId: string, filter: ExpenseFilter = {}) => ({
   queryKey: ['expenses', groupId, ...(filter.kind || filter.memberId ? [filter] : [])], initialPageParam: '',
   queryFn: ({ pageParam }: { pageParam: string }) => request<RawPage>('GET', `/v1/groups/${groupId}/expenses${query({ before: pageParam, kind: filter.kind, memberId: filter.memberId })}`),
@@ -113,14 +123,14 @@ const expensesQuery = (groupId: string, filter: ExpenseFilter = {}) => ({
 });
 
 /** A list with the changes that still wait on this device. */
-function useListed<T>(kind: ListKind, key: string, under: string, path: string, decode: (d: unknown) => T, enabled = true): Loaded<T> {
+function useListed<T>(kind: ListKind, key: string, under: string, path: string, decode: (d: unknown) => T, enabled = true, /** Known to be empty, so there is nothing to ask. */ none = false): Loaded<T> {
   const changes = useQueue();
   const { profile } = useSession();
   // The server has never heard of it, so there is nothing to ask for yet.
   const unsent = isUnsent(changes, under);
-  const q = useQuery({ queryKey: [key, under], queryFn: () => request('GET', path), enabled: enabled && !unsent });
+  const q = useQuery({ queryKey: [key, under], queryFn: () => request('GET', path), enabled: enabled && !unsent && !none, subscribed: useOnScreen() });
   const raw = q.data;
-  const data = useMemo(() => (raw === undefined && !unsent ? undefined : decode(applyListOps((raw as unknown[] | undefined) ?? [], changes, kind, under, profile))), [raw, unsent, changes, kind, under, profile, decode]);
+  const data = useMemo(() => (raw === undefined && !unsent && !none ? undefined : decode(applyListOps((raw as unknown[] | undefined) ?? [], changes, kind, under, profile))), [raw, unsent, none, changes, kind, under, profile, decode]);
   return loaded(q, data);
 }
 
@@ -163,14 +173,14 @@ export function OverviewProvider({ children }: { children: ReactNode }) {
 }
 /** Once the app is idle, the first page of your recent groups is loaded, one at a time, so they open at once and work offline. */
 function useKeepRecent(groups: Synced<Group>[] | undefined): void {
-  const ids = useMemo(() => [...(groups ?? [])].filter((g) => !g.archivedAt).sort(byActivity).slice(0, 12).map((g) => g.id).join(), [groups]);
+  const ids = useMemo(() => [...(groups ?? [])].filter((g) => !g.archivedAt).sort(byActivity).slice(0, 12).map((g) => `${g.id} ${g.changedAt}`).join(), [groups]);
   useEffect(() => {
     if (!ids) return;
     let stop = false;
     const t = setTimeout(() => void (async () => {
-      for (const id of ids.split(',')) {
+      for (const id of ids.split(',').map((x) => x.split(' ')[0]!)) {
         if (stop || !online.get()) return;
-        await queryClient.prefetchInfiniteQuery({ ...expensesQuery(id), staleTime: 5 * 60_000 }).catch(() => {});
+        await queryClient.prefetchInfiniteQuery({ ...expensesQuery(id), staleTime: listStaleTime }).catch(() => {});
       }
     })(), 2500);
     return () => { stop = true; clearTimeout(t); };
@@ -225,7 +235,7 @@ export function useExpenses(groupId: string, filter: ExpenseFilter = {}): Loaded
   const { kind, memberId } = filter;
   const changes = useQueue();
   const unsent = isUnsent(changes, groupId);
-  const q = useInfiniteQuery({ ...expensesQuery(groupId, { ...(kind ? { kind } : {}), ...(memberId ? { memberId } : {}) }), enabled: groupId !== '' && !unsent });
+  const q = useInfiniteQuery({ ...expensesQuery(groupId, { ...(kind ? { kind } : {}), ...(memberId ? { memberId } : {}) }), enabled: groupId !== '' && !unsent, subscribed: useOnScreen(), staleTime: listStaleTime });
   const timezone = useGroup(groupId).data?.timezone;
   const data = useMemo(() => {
     if (!q.data && !unsent) return undefined;
@@ -256,7 +266,7 @@ export function useExpense(id: string): Loaded<Synced<Expense>> {
   const q = useQuery({
     queryKey: ['expense', id], queryFn: () => request<ExpenseWire>('GET', `/v1/expenses/${id}`), enabled: !isNew && !!id,
     // Real data, not a placeholder: it has to stay on screen when the request fails offline.
-    initialData: () => loadedExpenses().find((e) => e.id === id), initialDataUpdatedAt: 0,
+    initialData: () => loadedExpenses().find((e) => e.id === id), initialDataUpdatedAt: () => (listedFresh(id) ? Date.now() : 0), subscribed: useOnScreen(),
   });
   const found = q.data;
   const data = useMemo(() => {
@@ -290,27 +300,28 @@ const activityQuery = (key: string, params: Record<string, string | undefined>) 
   queryFn: ({ pageParam }: { pageParam: string }) => request<ActivityRaw>('GET', `/v1/activity${query({ ...params, before: pageParam })}`),
 });
 export function useActivity(groupId?: string): LoadedList<Synced<Activity>> {
-  const q = useInfiniteQuery(activityQuery(groupId ?? 'all', { groupId }));
+  const q = useInfiniteQuery({ ...activityQuery(groupId ?? 'all', { groupId }), subscribed: useOnScreen() });
   const data = useMemo(() => q.data?.pages.flatMap((p) => p.activity.map(toActivity)), [q.data]);
   return loadedList(q, data);
 }
 export function useEntityHistory(entityId: string): LoadedList<Synced<Activity>> {
-  const q = useInfiniteQuery(activityQuery(`entity:${entityId}`, { entityId }));
+  const q = useInfiniteQuery({ ...activityQuery(`entity:${entityId}`, { entityId }), subscribed: useOnScreen() });
   const data = useMemo(() => q.data?.pages.flatMap((p) => p.activity.map(toActivity)), [q.data]);
   return loadedList(q, data);
 }
 const zNotifications = zNotificationPage;
 export function useNotifications(): LoadedList<ReturnType<typeof zNotifications.parse>['notifications'][number]> & { unread: number } {
   const q = useInfiniteQuery({
-    queryKey: ['notifications'], initialPageParam: '', getNextPageParam: (last: { next: string | null }) => last.next ?? undefined,
+    queryKey: ['notifications'], subscribed: useOnScreen(), initialPageParam: '', getNextPageParam: (last: { next: string | null }) => last.next ?? undefined,
     queryFn: ({ pageParam }) => request<{ next: string | null; unread: number }>('GET', `/v1/notifications${query({ before: pageParam })}`),
   });
   const pages = useMemo(() => q.data?.pages.map((p) => zNotifications.parse(p)), [q.data]);
   return { ...loadedList(q, pages?.flatMap((p) => p.notifications)), unread: pages?.[0]?.unread ?? 0 };
 }
-export const useComments = (expenseId: string, enabled = true) => useListed('comment', 'comments', expenseId, `/v1/expenses/${expenseId}/comments`, list.comments, enabled);
+/** `count` is what the expense says. Without comments there is nothing to load. */
+export const useComments = (expenseId: string, count: number) => useListed('comment', 'comments', expenseId, `/v1/expenses/${expenseId}/comments`, list.comments, true, count === 0);
 export const useNotes = (groupId: string) => useListed('note', 'notes', groupId, `/v1/groups/${groupId}/notes`, list.notes);
-export const useRecurring = (groupId: string) => useListed('recurring', 'recurring', groupId, `/v1/groups/${groupId}/recurring`, list.recurring);
+export const useRecurring = (groupId: string, enabled = true) => useListed('recurring', 'recurring', groupId, `/v1/groups/${groupId}/recurring`, list.recurring, enabled);
 export const useInvites = (groupId: string) => useGet(['invites', groupId], `/v1/groups/${groupId}/invites`, list.invites);
 export const useJoinPreview = (code: string) => useGet(['join-code', code], `/v1/join-codes/${encodeURIComponent(code)}`, joinPreview, { enabled: !!code });
 /** For admins: the people waiting to be let into a group. */
@@ -329,7 +340,7 @@ export const useDeletedGroups = () => useGet(['deleted-groups'], '/v1/groups/del
 /** The expenses behind one balance, or behind what one person owes another. */
 export function useExplain(p: { groupId: string; memberId: string; otherId?: string | undefined; currency: string }): LoadedList<Explain['lines'][number]> {
   const q = useInfiniteQuery({
-    queryKey: ['explain', p.groupId, p.memberId, p.otherId ?? '', p.currency], initialPageParam: '', getNextPageParam: (last: { next: string | null }) => last.next ?? undefined, enabled: !!p.memberId && !!p.currency,
+    queryKey: ['explain', p.groupId, p.memberId, p.otherId ?? '', p.currency], initialPageParam: '', getNextPageParam: (last: { next: string | null }) => last.next ?? undefined, enabled: !!p.memberId && !!p.currency, subscribed: useOnScreen(),
     queryFn: ({ pageParam }) => request<{ next: string | null }>('GET', `/v1/groups/${p.groupId}/explain${query({ memberId: p.memberId, otherId: p.otherId, currency: p.currency, before: pageParam })}`),
   });
   const data = useMemo(() => q.data?.pages.flatMap((x) => zExplain.parse(x).lines), [q.data]);
@@ -347,7 +358,7 @@ type SearchRaw = { expenses: ExpenseWire[]; next: string | null; totals: unknown
 export function useSearch(text: string, filter: SearchFilter): Loaded<SearchResult> & Pick<LoadedList<unknown>, 'loadMore' | 'loadingMore'> {
   const params = query({ q: text.trim(), ...filter });
   const q = useInfiniteQuery({
-    queryKey: ['search', params], enabled: params !== '', initialPageParam: '', getNextPageParam: (last: SearchRaw) => last.next ?? undefined, placeholderData: (old) => old, gcTime: 5 * 60_000,
+    queryKey: ['search', params], enabled: params !== '', subscribed: useOnScreen(), initialPageParam: '', getNextPageParam: (last: SearchRaw) => last.next ?? undefined, placeholderData: (old) => old, gcTime: 5 * 60_000,
     queryFn: async ({ pageParam }): Promise<SearchRaw> => {
       try {
         return await request<SearchRaw>('GET', `/v1/search${params}${pageParam ? `&before=${encodeURIComponent(pageParam)}` : ''}`);

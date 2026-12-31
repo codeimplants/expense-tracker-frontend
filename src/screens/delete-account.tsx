@@ -1,5 +1,5 @@
 import type { OtpSent } from '@app/contract';
-import { deleteAccount, messageOf, sendDeleteCode, useOverall, useSession } from '@app/data';
+import { deleteAccount, messageOf, sendDeleteCode, useOverall, useServerConfig, useSession } from '@app/data';
 import { Banner, Button, Card, ErrorText, Stack, Text, useOverlays } from '@app/ui';
 import { useState } from 'react';
 import { CodeEntry } from '@/components/code-entry';
@@ -12,6 +12,8 @@ export default function DeleteAccount() {
   const overall = useOverall().data;
   const { profile } = useSession();
   const { confirm } = useOverlays();
+  const config = useServerConfig().data;
+  const byCode = !!profile?.phone && config?.phone !== false;
   const [password, setPassword] = useState('');
   const [sent, setSent] = useState<OtpSent | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,9 +29,10 @@ export default function DeleteAccount() {
     setBusy(false);
   };
   const sure = () => confirm({ title: t('Delete your account for good?'), body: t('This cannot be undone.'), confirm: t('Delete my account'), cancel: t('Keep my account'), danger: true, swipe: true });
+  const byPassword = !byCode && !!profile?.hasPassword;
   const go = async () => {
-    if (!password) return setError(t('Enter your password to continue.'));
-    if (await sure()) await run(() => deleteAccount({ password }));
+    if (byPassword && !password) return setError(t('Enter your password to continue.'));
+    if (await sure()) await run(() => deleteAccount(byPassword ? { password } : {}));
   };
   const code = async () => { if (await sure()) await run(async () => setSent(await sendDeleteCode())); };
   return (
@@ -41,9 +44,9 @@ export default function DeleteAccount() {
         <Text>{t('You won’t be able to open those groups again unless someone invites you.')}</Text>
       </Stack></Card>
       {overall?.net.length ? <Banner icon="alert" tone="warning">{t('{x}. Deleting your account does not settle this.', { x: mySentence(overall.net) })}</Banner> : null}
-      {profile?.hasPassword ? (
+      {!byCode ? (
         <>
-          <PasswordField label={t('Your password')} value={password} onChangeText={setPassword} current />
+          {byPassword ? <PasswordField label={t('Your password')} value={password} onChangeText={setPassword} current /> : null}
           {error ? <ErrorText>{error}</ErrorText> : null}
           <Button kind="danger" icon="trash" label={t('Delete my account')} busy={busy} onPress={() => void go()} />
         </>

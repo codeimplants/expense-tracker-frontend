@@ -15,9 +15,8 @@ export default function Ask() {
   const next = encodeURIComponent(`/ask/${code}`);
   if (status === 'signedIn') return <Preview code={code} />;
   return (
-    <Wall title={t('Join a group')} body={t('Create an account or sign in to {APP_NAME} first, and you’ll come straight back here.', { APP_NAME })}>
-      <Button label={t('Create an account')} onPress={() => router.push(`/sign-up?next=${next}`)} />
-      <Button kind="plain" label={t('I already have an account')} onPress={() => router.push(`/sign-in?next=${next}`)} />
+    <Wall title={t('Join a group')} body={t('Sign in to {APP_NAME} first, and you’ll come straight back here.', { APP_NAME })}>
+      <Button label={t('Continue')} onPress={() => router.push(`/sign-in?next=${next}`)} />
     </Wall>
   );
 }

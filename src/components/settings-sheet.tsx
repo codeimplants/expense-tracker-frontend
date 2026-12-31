@@ -1,4 +1,4 @@
-import { signOut, useDeviceSetting, useWaiting, useSession, waitingChanges } from '@app/data';
+import { mayLoseAccount, signOut, useDeviceSetting, useWaiting, useSession, waitingChanges } from '@app/data';
 import { Store, useStore } from '@app/data/store';
 import { useRouter, type Href } from '@app/nav';
 import { checkForUpdate, useHelp } from '@app/sdk';
@@ -9,6 +9,7 @@ import { lockNow, useLockSetting } from './app-lock';
 import { isWeb } from './device';
 import { LanguageSheet, languageNames } from './language';
 import { useAction } from './page';
+import { usePushSetting } from './push-news';
 import { plural } from './words';
 
 const open = new Store(false);
@@ -65,6 +66,8 @@ export function useLeave() {
     busy,
     leave: async () => {
       const waiting = waitingChanges();
+      // Without another way in, the account would be out of reach: email sign-in is gone.
+      if (mayLoseAccount() && !(await confirm({ title: t('Add your phone number first?'), body: t('This account has no phone number or Google sign-in yet, so you may not be able to get back in.'), confirm: t('Sign out anyway'), cancel: t('Add phone number'), danger: true }))) return router.push('/security');
       const sure = await confirm({
         title: t('Sign out?'), body: waiting ? t('{changes} on this device have not reached the server and will be lost.', { changes: plural(waiting, 'change') }) : t('Saved data is removed from this device. Your account and groups stay as they are.'),
         confirm: waiting ? t('Sign out and lose them') : t('Sign out'), danger: waiting > 0,
@@ -83,6 +86,7 @@ export function SettingsSheet() {
   const { profile } = useSession();
   const waiting = useWaiting().length;
   const lock = useLockSetting();
+  const news = usePushSetting();
   const languages = useStore(choosing);
   const help = useHelp(profile?.userId ?? null);
   const { busy, leave, remove } = useLeave();
@@ -103,6 +107,7 @@ export function SettingsSheet() {
         </List>
         <List>
           {settingRow('refresh', t('Saved on this device'), savedWords(waiting), go('/sync'))}
+          {news.shown ? settingRow('bell', t('Notifications on this phone'), news.on ? t('On. New expenses, payments and reminders') : news.blocked ? t('Blocked in your phone’s settings') : t('Off. Tap to turn them on'), then(news.toggle)) : null}
           {settingRow('fingerprint', t('App lock'), lock.on ? t('On. Tap to turn it off') : t('Off. Use your fingerprint, face or PIN'), then(() => lock.change(!lock.on)))}
           {lock.on ? settingRow('lock', t('Lock the app now'), '', then(lockNow)) : null}
         </List>

@@ -1,7 +1,9 @@
 import { setRandomSource, uuidv7, zExpense, type ExpensePageWire, type ExpenseWire, type GroupWire } from '@app/contract';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
 import { ApiFailure, connected, online, request } from './http';
+import { followOverview, notExpenses, staleTime, trimLists } from './fresh';
 import { applyOps, applyToList, belongs, callOf, settleOp, type ListKind, type Op } from './ops';
+import { applyToEntries, applyToKhatas, type KhataEntryWire, type KhataWire } from './khata-ops';
 import { patchOverview, type OverviewWire } from './overlay';
 import { createPersister } from './persist';
 import { platform } from './platform';
@@ -14,10 +16,11 @@ if (!platform.isWeb) setRandomSource(platform.randomFill);
 export const CACHE_MAX_AGE = 20 * 24 * 3600_000;
 export const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 15_000, gcTime: CACHE_MAX_AGE, networkMode: 'always', retry: false, refetchOnWindowFocus: true },
+    queries: { staleTime, gcTime: CACHE_MAX_AGE, networkMode: 'always', retry: false, refetchOnWindowFocus: true },
     mutations: { networkMode: 'always', retry: false },
   },
 });
+followOverview(queryClient);
 export const persister = createPersister(platform.store);
 
 const LISTS: Record<ListKind, string> = { comment: 'comments', note: 'notes', recurring: 'recurring' };
@@ -25,7 +28,8 @@ const LISTS: Record<ListKind, string> = { comment: 'comments', note: 'notes', re
 function withVersion(op: Op): Op {
   if (op.version !== 0) return op;
   const o = queryClient.getQueryData<OverviewWire>(['overview']);
-  const listed = op.kind === 'note' || op.kind === 'recurring' ? queryClient.getQueryData<{ id: string; version: number }[]>([LISTS[op.kind], op.groupId]) : undefined;
+  const khata = op.kind === 'khata' ? ['khatas'] : op.kind === 'khata-entry' ? ['khata-entries', op.body.khataId] : null;
+  const listed = khata ? queryClient.getQueryData<{ id: string; version: number }[]>(khata) : op.kind === 'note' || op.kind === 'recurring' ? queryClient.getQueryData<{ id: string; version: number }[]>([LISTS[op.kind], op.groupId]) : undefined;
   const found = op.kind === 'group' ? o?.groups.find((g) => g.id === op.id) : op.kind === 'friend' ? o?.friends.find((f) => f.id === op.id)
     : op.kind === 'member' ? o?.groups.find((g) => g.id === op.groupId)?.members.find((m) => m.id === op.id) : listed?.find((x) => x.id === op.id);
   return { ...op, version: found?.version || 1 };
@@ -91,7 +95,10 @@ export function cacheExpense(e: ExpenseWire): void {
 
 const waiting = new Set<string>();
 let soon: ReturnType<typeof setTimeout> | null = null;
-/** Many changes at once, such as an import, lead to one refresh. */
+/**
+ * Many changes at once, such as an import, lead to one refresh. So do a change made here and the message with which the
+ * server announces it. What was changed is already on screen by then.
+ */
 export function refreshSoon(groupId?: string): void {
   waiting.add(groupId ?? '');
   soon ??= setTimeout(() => {
@@ -101,16 +108,36 @@ export function refreshSoon(groupId?: string): void {
     ids.forEach((id) => refreshGroup(id || undefined));
   }, 300);
 }
-export function refreshGroup(groupId?: string): void {
-  for (const key of ['overview', 'activity', 'notifications', 'search', 'spending', 'join-code', 'my-requests']) void queryClient.invalidateQueries({ queryKey: [key] });
+function refreshGroup(groupId?: string): void {
+  for (const key of ['overview', 'activity', 'notifications', 'search', 'spending', 'join-code', 'my-requests', 'deleted-groups']) void queryClient.invalidateQueries({ queryKey: [key] });
   if (!groupId) return;
+  trimLists(queryClient, groupId);
   for (const key of ['expenses', 'totals', 'notes', 'recurring', 'invites', 'join-requests', 'live-splits', 'explain']) void queryClient.invalidateQueries({ queryKey: [key, groupId] });
   void queryClient.invalidateQueries({ queryKey: ['expense'] });
   void queryClient.invalidateQueries({ queryKey: ['comments'] });
 }
 
+let khataSoon: ReturnType<typeof setTimeout> | null = null;
+/** Only the khatas, because nothing else depends on them. */
+export function refreshKhata(): void {
+  khataSoon ??= setTimeout(() => {
+    khataSoon = null;
+    for (const key of ['khatas', 'khata-entries', 'deleted-khatas']) void queryClient.invalidateQueries({ queryKey: [key] });
+  }, 300);
+}
+function khataSynced(op: Op, answer: unknown, at: string): void {
+  const list = ['khata-entries', op.kind === 'khata' ? op.id : String(op.body.khataId)];
+  for (const queryKey of [['khatas'], list]) void queryClient.cancelQueries({ queryKey });
+  const saved = <T extends { id: string }>(rows: T[]): T[] => rows.map((r) => (r.id === op.id && op.act === 'save' && answer ? { ...r, ...answer } : r));
+  queryClient.setQueryData<KhataWire[]>(['khatas'], (old) => old && (op.act === 'restore' && answer ? [...old.filter((k) => k.id !== op.id), answer as KhataWire] : saved(applyToKhatas(old, op, at))));
+  if (op.kind === 'khata-entry') queryClient.setQueryData<KhataEntryWire[]>(list, (old) => old && saved(applyToEntries(old, op, at)));
+  else if (op.act === 'delete') queryClient.removeQueries({ queryKey: list });
+  else if (op.isNew) queryClient.setQueryData(list, (old: unknown) => old ?? []);
+  refreshKhata();
+}
 /** Moves the effect of a change from the queue into the saved copy, so nothing flickers until the server is asked again. */
 function opSynced(op: Op, answer: unknown, at: string): void {
+  if (op.kind === 'khata' || op.kind === 'khata-entry') return khataSynced(op, answer, at);
   void queryClient.cancelQueries({ queryKey: ['overview'] });
   queryClient.setQueryData<OverviewWire>(['overview'], (old) => old && settleOp(old, op, answer, at, me()));
   if (op.isNew && (op.kind === 'group' || op.kind === 'friend')) {
@@ -139,7 +166,7 @@ function opSynced(op: Op, answer: unknown, at: string): void {
   if (op.kind === 'photo') void platform.files.remove(op.id).catch(() => {});
   if (op.kind === 'group' && (op.act === 'delete' || op.act === 'leave')) queryClient.removeQueries({ queryKey: ['expenses', op.id] });
   if (op.kind === 'group' && (op.act === 'delete' || op.act === 'restore')) void queryClient.invalidateQueries({ queryKey: ['deleted-groups'] });
-  if (op.kind !== 'memory' && op.kind !== 'read') refreshGroup(op.kind === 'group' ? op.id : op.groupId ?? undefined);
+  if (op.kind !== 'memory' && op.kind !== 'read') refreshSoon(op.kind === 'group' ? op.id : op.groupId ?? undefined);
 }
 
 const QUEUE = 'change-queue';
@@ -155,7 +182,7 @@ export const queue = new ChangeQueue({
     void queryClient.cancelQueries({ queryKey: ['overview'] });
     queryClient.setQueryData<OverviewWire>(['overview'], (old) => old && patchOverview(old, records, c));
     records.forEach(cacheExpense);
-    c.groupIds.forEach((g) => refreshGroup(g));
+    c.groupIds.forEach((g) => refreshSoon(g));
   },
 });
 
@@ -179,6 +206,8 @@ export async function reconnect(): Promise<void> {
   }
   await queue.flush();
 }
+/** Whatever changed while nobody was telling this app is not announced again. The overview then says which lists of expenses are out of date. */
+export const checkAll = (refetchType: 'active' | 'none' = 'active'): void => void queryClient.invalidateQueries({ ...notExpenses, refetchType });
 /** Sends what is waiting, then loads everything on screen again. */
 export async function reloadAll(): Promise<void> {
   await queue.flush();
@@ -196,7 +225,7 @@ online.subscribe(() => {
     clearTimeout(telling);
     connected.set(true);
     void queue.flush();
-    void queryClient.invalidateQueries();
+    checkAll();
   } else {
     telling = setTimeout(() => connected.set(false), GAP);
     look(0);

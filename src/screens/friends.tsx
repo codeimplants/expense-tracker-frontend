@@ -22,8 +22,10 @@ export default function Friends() {
       <PeopleList people={list} />
     </>
   ) : null;
+  const many = (people.data?.length ?? 0) > 1;
   return (
-    <Page tab title={t('Friends')} actions={wide ? <Button small icon="add-person" label={t('Add a friend')} onPress={add} /> : <><IconButton name="add-person" label={t('Add a friend')} onPress={add} /><IconButton name="settings" label={t('App settings')} onPress={openSettings} /></>}>
+    <Page tab title={t('Friends')} actions={wide ? <Button small icon="add-person" label={t('Add a friend')} onPress={add} /> : <><IconButton name="add-person" label={t('Add a friend')} onPress={add} /><IconButton name="settings" label={t('App settings')} onPress={openSettings} /></>}
+      startOver={`${show} ${query}`} pinned={people.data?.length ? <><Input value={query} onChangeText={setQuery} placeholder={t('Find a friend')} aria-label={t('Find a friend')} autoCorrect={false} returnKeyType="search" />{many || show !== 'all' ? <Chips tight label={t('Show')} value={show} onChange={setShow} options={[{ key: 'all', label: t('All'), minWidth: 60 }, { key: 'owed', label: t('You get back') }, { key: 'owe', label: t('You owe') }, { key: 'settled', label: t('Settled') }]} /> : null}</> : null}>
       <Gate of={people}>
         {(all) => {
           if (!all.length) return <Empty icon="friends" title={t('Nobody here yet')} body={t('Add someone by name to share costs with them. They don’t need an account.')}><Button label={t('Add a friend')} onPress={add} /></Empty>;
@@ -35,8 +37,6 @@ export default function Friends() {
           const owe = shown.filter((p) => !owed.includes(p) && p.balances.length);
           return (
             <>
-              <Input value={query} onChangeText={setQuery} placeholder={t('Find a friend')} aria-label={t('Find a friend')} autoCorrect={false} returnKeyType="search" />
-              {all.length > 1 ? <Chips tight label={t('Show')} value={show} onChange={setShow} options={[{ key: 'all', label: t('All'), minWidth: 60 }, { key: 'owed', label: t('You get back') }, { key: 'owe', label: t('You owe') }, { key: 'settled', label: t('Settled') }]} /> : null}
               {part(t('Owe you'), owed, 'positive')}
               {part(t('You owe'), owe, 'negative')}
               {part(t('Settled up'), shown.filter((p) => !p.balances.length))}

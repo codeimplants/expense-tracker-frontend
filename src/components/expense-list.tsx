@@ -1,17 +1,24 @@
 import type { Expense, Group, Synced } from '@app/contract';
 import { dayName, PLUS, Pull, radii, Text, useColors, useWide } from '@app/ui';
-import { useCallback, useEffect, useMemo, useRef, type ReactElement } from 'react';
-import { ActivityIndicator, SectionList, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
+import { ActivityIndicator, Animated, SectionList, useWindowDimensions, View, type ScrollViewProps } from 'react-native';
 import { isWeb } from './device';
 import { useRefresh } from './page';
 import { ExpenseRow, TableHead } from './rows';
 import { t } from '@/i18n';
 
+interface Day { day: string; data: Synced<Expense>[] }
+export type ExpenseListRef = SectionList<Synced<Expense>, Day>;
+/** Takes an `Animated.event`. */
+const Rows = Animated.createAnimatedComponent(SectionList) as unknown as typeof SectionList<Synced<Expense>, Day>;
 /** Expenses under the day they happened, or as one table on wide screens. Only the rows on screen are drawn, so long histories stay quick. */
-export function ExpenseList({ expenses, group, onOpen, selected, header, empty, loadMore, loadingMore }: {
+export function ExpenseList({ expenses, group, onOpen, selected, header, empty, loadMore, loadingMore, over, listRef, onScroll, onContentSizeChange }: {
   expenses: readonly Synced<Expense>[]; group: Group; onOpen: (id: string) => void; selected?: string | undefined; header?: ReactElement; empty?: ReactElement; loadMore?: (() => void) | null; loadingMore?: boolean;
+  /** Lies over the top of the list. It is given how far the list starts under the title. */
+  over?: ((below: number) => ReactNode) | undefined; listRef?: Ref<ExpenseListRef>; onScroll?: ScrollViewProps['onScroll']; onContentSizeChange?: () => void;
 }) {
   const c = useColors();
+  const [below, setBelow] = useState(0);
   const refresh = useRefresh();
   const wide = useWide();
   const table = useWindowDimensions().width >= 1280;
@@ -31,7 +38,8 @@ export function ExpenseList({ expenses, group, onOpen, selected, header, empty, 
   useEffect(() => { latest.current = onOpen; });
   const open = useCallback((id: string) => latest.current(id), []);
   return (
-    <View style={{ flex: 1, marginHorizontal: -edge }}><Pull refresh={refresh}><SectionList
+    <View onLayout={(e) => setBelow(e.nativeEvent.layout.y)} style={{ flex: 1, marginHorizontal: -edge }}><Pull refresh={refresh}><Rows
+      {...(listRef ? { ref: listRef } : {})} {...(onScroll ? { onScroll, scrollEventThrottle: 16 } : {})} {...(onContentSizeChange ? { onContentSizeChange } : {})}
       onEndReachedThreshold={1.5} onEndReached={() => loadMore?.()} removeClippedSubviews={!isWeb} windowSize={9} maxToRenderPerBatch={12}
       ListFooterComponent={loadingMore ? <View style={{ paddingVertical: 16 }}><ActivityIndicator accessibilityLabel={t('Loading older expenses')} color={c.accent} /></View> : null}
       style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: edge, paddingBottom: 24 + (wide ? 0 : PLUS.room) }} sections={sections} keyExtractor={(e) => e.id} stickySectionHeadersEnabled={false} initialNumToRender={16} showsVerticalScrollIndicator={false}
@@ -45,6 +53,6 @@ export function ExpenseList({ expenses, group, onOpen, selected, header, empty, 
           </View>
         );
       }}
-    /></Pull></View>
+    />{over?.(below)}</Pull></View>
   );
 }

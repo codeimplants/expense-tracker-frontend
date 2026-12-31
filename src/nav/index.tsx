@@ -101,7 +101,7 @@ export { useFocusEffect, useIsFocused };
 
 /** A page opened from a link gets the main page below it, so Back always leads somewhere. */
 export function stateFromPath(address: string) {
-  // The history of a group used to be part of the Activity tab.
+  // The history of a group used to be part of the Activity page.
   const path = address.replace(/^\/?activity\?(?:.*&)?group=([^&#]+).*$/, '/group/$1/history');
   const { route, params } = matcher.match(path);
   if (route.tab) return { routes: [{ name: TABS, state: { index: 0, routes: [{ name: route.name, params }] } }] };

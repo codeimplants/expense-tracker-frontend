@@ -8,7 +8,7 @@ import { startLive, stopLive } from './live';
 import { platform } from './platform';
 import { useStore } from './store';
 import { isQuiet } from './ops';
-import { session, type SessionState } from './who';
+import { PUSH_SENT, session, type SessionState } from './who';
 
 type ProfileWire = z.input<typeof zProfile>;
 export type { SessionState } from './who';
@@ -63,6 +63,7 @@ async function forget(): Promise<void> {
   stopLive();
   await dropTokens();
   await platform.store.remove(PROFILE);
+  if (await platform.store.get(PUSH_SENT)) await platform.store.set(PUSH_SENT, 'old');
   await queue.clear();
   await sweepFiles();
   queryClient.clear();
@@ -83,16 +84,13 @@ async function enter(s: Session): Promise<boolean> {
   return s.isNew;
 }
 
-export const signUp = async (p: { name: string; email: string; password: string; currency: string }) =>
-  enter(await auth<Session>('sign-up', { name: p.name.trim(), email: p.email.trim(), password: p.password, currency: p.currency, timezone: zone() }));
-export const signIn = async (p: { email: string; password: string }) => enter(await auth<Session>('sign-in', { email: p.email.trim(), password: p.password }));
 export const sendCode = async (phone: string): Promise<OtpSent> => zOtpSent.parse(await auth('otp/send', { phone }));
 export const signInWithCode = async (p: { challengeId: string; code: string; currency: string }) => enter(await auth<Session>('otp/verify', { ...p, timezone: zone() }));
 /** Opens Google's page. The answer comes back to the `signed-in` page. */
 export const signInWithGoogle = (path: string) => platform.openSignIn(`${apiBase()}/v1/auth/google/start?to=${platform.isWeb ? 'web' : 'app'}&path=${encodeURIComponent(path)}`);
 export const finishGoogle = async (code: string) => enter(await auth<Session>('google/finish', { code }));
-export const requestPasswordReset = (email: string) => auth('password/forgot', { email: email.trim() });
-export const resetPassword = (token: string, password: string) => auth('password/reset', { token, password });
+/** Email sign-in is gone, so an account from that time with neither a phone nor Google could not be opened again. */
+export const mayLoseAccount = (): boolean => { const p = currentProfile(); return !!p && !p.phone && !p.hasGoogle; };
 export const waitingChanges = (): number => queue.items.get().filter((c) => !isQuiet(c)).length;
 
 export async function signOut(): Promise<void> {
@@ -115,10 +113,6 @@ export async function rememberCategory(description: string, categoryId: string):
   if (saved) await remember(saved);
   else await refreshProfile();
 }
-export async function setPassword(p: { current: string | null; email?: string; password: string }): Promise<void> {
-  await request('PUT', '/v1/me/password', { body: { current: p.current, ...(p.email ? { email: p.email.trim() } : {}), password: p.password } });
-  await refreshProfile();
-}
 export const sendPhoneCode = async (phone: string): Promise<OtpSent> => zOtpSent.parse(await request('POST', '/v1/me/phone/send', { body: { phone } }));
 export async function confirmPhone(challengeId: string, code: string): Promise<void> {
   await request('POST', '/v1/me/phone/verify', { body: { challengeId, code } });
@@ -138,7 +132,7 @@ export async function endOtherDevices(): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: ['devices'] });
 }
 export const sendDeleteCode = async (): Promise<OtpSent> => zOtpSent.parse(await request('POST', '/v1/me/delete/send', { body: {} }));
-export async function deleteAccount(proof: { password: string } | { challengeId: string; code: string }): Promise<void> {
+export async function deleteAccount(proof: { password: string } | { challengeId: string; code: string } | Record<string, never>): Promise<void> {
   await request('POST', '/v1/me/delete', { body: proof });
   await forget();
 }

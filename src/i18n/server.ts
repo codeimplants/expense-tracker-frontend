@@ -11,11 +11,11 @@ export const SERVER: readonly string[] = [
   'Something went wrong. Try again.', 'Something went wrong on our side. Your data was not changed.', 'Check the form and try again.', 'Bad request.', 'Not found.', 'This site may not use the API.',
   'You’re offline. Check your connection and try again.', 'Too many tries. Wait a minute and try again.', 'Too many tries. Wait {n} seconds and try again.', 'Too many tries. Wait {n} minutes and try again.',
   'Someone else changed this after you opened it.', 'That ID is already in use.', 'An item ID is already in use.', 'The IDs do not match.', 'Only an admin of this group can do that.', 'You can view this group but not change it.',
-  ...['group', 'expense', 'person', 'friend', 'photo', 'comment', 'note', 'invite', 'bill', 'repeating expense', 'user'].map((x) => `That ${x} was not found, or you do not have access.`),
+  ...['group', 'expense', 'person', 'friend', 'photo', 'comment', 'note', 'invite', 'bill', 'repeating expense', 'user', 'khata', 'entry'].map((x) => `That ${x} was not found, or you do not have access.`),
   'That was not found, or you do not have access.', 'Your account was not found, or you do not have access.', 'Anything to undo was not found, or you do not have access.', 'That person was not found.',
   // Signing in
   'Sign in again', 'Sign in to continue.', 'Enter a name.', 'Enter your name.', 'Enter the code from the message.', 'Enter the code sent to your phone.', 'Google sign-in took too long. Try again.', 'Google sign-in did not finish. Try again.',
-  'Google has not confirmed that email address, so it cannot be used here.', 'That is already your number.', 'That number is used by another account.', 'Add an email and password first, or you could not sign in again.', 'This account has no phone number.',
+  'Google has not confirmed that email address, so it cannot be used here.', 'That is already your number.', 'That number is used by another account.', 'This number is how you sign in. You can change it, but not remove it.', 'This account has no phone number.',
   'That code is not right.', 'That code is not right. You have {n} try left.', 'That code is not right. You have {n} tries left.', 'That code has expired. Ask for a new one.', 'That code was already used. Ask for a new one.', 'Too many wrong codes. Ask for a new one.', 'A newer code was sent. Use that one.',
   'Signing in with a phone number is not set up on this server.', 'Too many codes were sent to this number. Wait an hour and try again.', 'Wait {n} seconds before asking for another code.', 'No more codes can be sent to this number today. Try again tomorrow, or sign in with your email.',
   'A code cannot be sent to that number. Check it and try again.', 'Codes cannot be sent right now. Try again in a few minutes, or sign in with your email.', 'That email already has an account. Sign in instead.', 'The email or password is not right.',
@@ -39,6 +39,7 @@ export const SERVER: readonly string[] = [
   'Enter an amount above zero.', 'The same person is listed twice as a payer.', 'An amount paid cannot be negative.', 'A payment goes from one person to one other person.', 'This expense is already in the group’s currency, so it has no rate.', 'The shares do not match the way this expense is split.',
   'A payment has no tip or tax.', 'Someone in this expense is not in the group.', '{name} is no longer in the group.', 'The default split includes someone who is not in the group.', 'The percentages must add up to exactly 100.', 'At least one share must be more than zero.', 'Payments cannot repeat.',
   'Choose a currency from the list.', 'Enter a rate above zero, such as 83.125.', 'A UPI ID looks like name@bank.', 'That time zone is not known.', 'Enter a phone number with its country code, such as +91 98765 43210.', 'Enter an email address.', 'Use at least 8 characters.', 'A group ID looks like ABCD-2345.',
+  'Choose when the next amount is due.', 'Choose a date in the last 5 years.',
   'Enter a description.', 'Enter a title.', 'Write a comment.', 'Choose at least one person.', 'The amount cannot be negative.', 'The same person appears twice.', 'A share cannot be negative.', 'Enter a rate to convert {from} to {to}.', 'The rate must be above zero.', 'Enter a number.', '{currency} has no decimal places.',
   '{currency} has only {n} decimal places.', 'That amount is too large.', 'The amounts paid must add up to the total.', 'The shares must add up to the total.', 'Add tip and tax as items on an itemized bill.', 'Tip and tax cannot be negative.', 'Tip and tax are more than the total.', 'The amounts must add up to the total.',
   'The adjustments are more than the total.', 'That adjustment would make someone’s share negative.', 'An item cannot be negative.', 'The items must add up to the total.', 'Choose who had each item.', 'The discount is more than the items.',
@@ -46,10 +47,13 @@ export const SERVER: readonly string[] = [
   'No people were found in this file.', 'The date is not in the form YYYY-MM-DD.', 'No table with dates and amounts was found in this file.', 'This file has too many rows. Split it into smaller files.',
   'Choose which columns have the date and the amount.', 'The date could not be read.', 'This row does not say who paid.', 'This row does not say who shares the cost.', 'What people paid does not add up to the cost.', 'The people’s shares do not add up to the cost.', 'The currency “{currency}” is not known.', 'An amount could not be read.',
   'The cost is not above zero.', 'The people’s amounts do not add up to zero.', 'Nobody owes anything in this row, so it does not change a balance.', 'The people’s amounts are more than the cost.',
-  // Notifications
-  '{name} commented on {what}', 'You’re an admin now', '{name} made you an admin of {group}.', '{name} joined', 'You now share one balance, and both of you can add expenses.', 'They are now in {group}.', '{name} wants to join', 'Let them into {group}, or say no.', 'You’re in {group}', '{name} let you in.',
-  'Not let into {group}', 'An admin said no to your request to join.', '{name} shared more with you', 'You can now see one more balance you share.', 'You can now see {n} more balances you share.', 'Reminder from {name}', 'You owe {amount}', 'In {group}. You can turn these reminders off in the group’s settings.',
-  'A repeating expense was paused', '“{what}”: {message}',
+  // Notifications. The longer of two sentences that begin alike comes first.
+  '{what} was added again', '{name} commented on {what}', 'You’re an admin now', '{name} made you an admin of {group}.', '{name} joined', 'You now share one balance, and both of you can add expenses.', 'They are now in {group}.',
+  '{name} wants to join', 'Let them into {group}, or say no.', 'You’re in {group}', '{name} let you in.', 'Not let into {group}', 'An admin said no to your request to join.', '{name} shared more with you', 'You can now see one more balance you share.',
+  'You can now see {n} more balances you share.', 'Reminder from {name}', 'In {group}. You can turn these reminders off in the group’s settings.', 'A repeating expense was paused', '“{what}”: {message}', '{name} recorded a payment',
+  '{name}: {amount} is due', 'Added to your khata for this month.',
+  '{name} changed a payment', '{name} deleted a payment', '{name} added {what}', '{name} changed {what}', '{name} deleted {what}', 'You owe {amount} in {group}.', 'You owe {amount}', 'You get back {amount} in {group}.', 'You get back {amount}.',
+  'You paid {name} {amount}.', '{name} paid you {amount}.', 'You are not part of it any more.', 'Your balance is up to date.', 'In {group}.',
 ];
 
 const exact = new Set(SERVER);

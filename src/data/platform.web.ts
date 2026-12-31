@@ -42,13 +42,14 @@ export const platform: Platform = {
   device: null,
   randomFill: (bytes) => crypto.getRandomValues(bytes as Uint8Array<ArrayBuffer>),
   onConnection: (callback) => {
-    const visible = () => { if (document.visibilityState === 'visible') callback(); };
-    window.addEventListener('online', callback);
-    window.addEventListener('offline', callback);
+    const visible = () => { if (document.visibilityState === 'visible') callback(false); };
+    const network = () => callback(true);
+    window.addEventListener('online', network);
+    window.addEventListener('offline', network);
     document.addEventListener('visibilitychange', visible);
     return () => {
-      window.removeEventListener('online', callback);
-      window.removeEventListener('offline', callback);
+      window.removeEventListener('online', network);
+      window.removeEventListener('offline', network);
       document.removeEventListener('visibilitychange', visible);
     };
   },

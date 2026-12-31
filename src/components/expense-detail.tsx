@@ -109,7 +109,7 @@ function Detail({ e, g, onGone }: { e: Synced<Expense>; g: Group; onGone: () => 
 }
 function Comments({ expense: e, write, alone }: { expense: Expense; write: boolean; alone: boolean }) {
   const colors = useColors();
-  const comments = useComments(e.id);
+  const comments = useComments(e.id, e.commentCount);
   const me = useSession().profile?.userId;
   const [text, setText] = useState('');
   const [busy, run] = useAction();

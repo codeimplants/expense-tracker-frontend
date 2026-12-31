@@ -7,7 +7,7 @@ import { screens } from './screens';
 import { inWords } from './wrap';
 
 const Tabs = createBottomTabNavigator();
-const pages = { Home: inWords(Home), Groups: inWords(screens.Groups!.Page), Friends: inWords(screens.Friends!.Page), Activity: inWords(screens.Activity!.Page) };
+const pages = { Home: inWords(Home), Groups: inWords(screens.Groups!.Page), Khata: inWords(screens.Khata!.Page), Friends: inWords(screens.Friends!.Page) };
 /** The bar itself is drawn by the frame, because a group and a friend keep it too. */
 export function MainTabs() {
   const c = useColors();
@@ -16,8 +16,8 @@ export function MainTabs() {
     <Tabs.Navigator tabBar={() => null} screenOptions={{ headerShown: false, animation: 'none', freezeOnBlur: !isWeb, sceneStyle: { backgroundColor: c.bg } }}>
       <Tabs.Screen name="Home" component={pages.Home} />
       <Tabs.Screen name="Groups" component={pages.Groups} />
+      <Tabs.Screen name="Khata" component={pages.Khata} />
       <Tabs.Screen name="Friends" component={pages.Friends} />
-      <Tabs.Screen name="Activity" component={pages.Activity} />
     </Tabs.Navigator>
   );
 }

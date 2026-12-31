@@ -17,6 +17,8 @@ export const LIMITS = {
   askAgainHours: 24,
   /** How long a deleted group can be brought back. After that it is erased with everything in it. */
   restoreDays: 90,
+  /** How long a deleted khata can be brought back. */
+  khataRestoreDays: 30,
   liveSplitHours: 24,
   /** Rows in one page of a list. */
   page: 50,

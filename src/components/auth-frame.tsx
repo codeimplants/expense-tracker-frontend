@@ -1,9 +1,10 @@
 import { APP_NAME } from '@app/contract';
 import { useServerConfig, signInWithGoogle, useSession } from '@app/data';
-import { Button, Row, Segments, Text, useColors, type IconName } from '@app/ui';
+import { radii, Row, Text, useColors, type IconName } from '@app/ui';
 import { useFocusEffect, useLocalSearchParams, useRouter } from '@app/nav';
 import { useCallback, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { t } from '@/i18n';
 import { AskName, needsName } from './ask-name';
 import { useAction } from './page';
@@ -29,26 +30,33 @@ export function AuthFrame({ title, body, children, icon, onBack, guestOnly = tru
   if (guestOnly && session.status === 'signedIn' && !ask) return <Continue to={next} />;
   return <Wall title={ask ? t('What’s your name?') : title} {...(body && !ask ? { body } : {})} {...(icon ? { icon } : {})} onBack={onBack ?? (router.canGoBack() ? router.back : undefined)}>{ask ? <AskName /> : children}</Wall>;
 }
-export type Way = 'phone' | 'email';
-/** Phone or email. Without a way to send codes, only email is offered. */
-export function useWay(): { way: Way; tabs: ReactNode } {
-  const router = useRouter();
-  const asked = useLocalSearchParams<{ with?: string }>().with;
-  const phone = useServerConfig().data?.phone !== false;
-  const way: Way = asked === 'email' || !phone ? 'email' : 'phone';
-  return { way, tabs: phone ? <Segments<Way> role="tablist" label={t('Phone or email')} value={way} onChange={(v) => router.setParams({ with: v })} options={[{ key: 'phone', label: t('Phone') }, { key: 'email', label: t('Email') }]} /> : null };
-}
+/** Google asks for its own colours, on every theme. */
+const GoogleMark = () => (
+  <Svg width={20} height={20} viewBox="0 0 48 48" aria-hidden>
+    <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+    <Path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+    <Path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+    <Path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+  </Svg>
+);
 /** Appears only when the server has Google keys. */
-export function GoogleButton() {
+export function GoogleButton({ divided }: { /** Stands below another way to sign in. */ divided: boolean }) {
   const config = useServerConfig();
   const [busy, run] = useAction();
   const next = useNext();
-  const line = { flex: 1, height: 1, backgroundColor: useColors().border };
+  const c = useColors();
+  const line = { flex: 1, height: 1, backgroundColor: c.border };
   if (!config.data?.google) return null;
   return (
     <>
-      <Row><View style={line} /><Text variant="small" tone="textMuted">{t('or')}</Text><View style={line} /></Row>
-      <Button kind="neutral" busy={busy} label={t('Continue with Google')} hint={t('Signs in to {APP_NAME} with your Google account', { APP_NAME })} onPress={() => void run(() => signInWithGoogle(next))} />
+      {divided ? <Row><View style={line} /><Text variant="small" tone="textMuted">{t('or')}</Text><View style={line} /></Row> : null}
+      <Pressable
+        role="button" aria-label={t('Continue with Google')} aria-disabled={busy} disabled={busy} accessibilityHint={t('Signs in to {APP_NAME} with your Google account', { APP_NAME })} onPress={() => void run(() => signInWithGoogle(next))}
+        style={({ pressed }) => ({ minHeight: 54, paddingHorizontal: 20, borderRadius: radii.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.border, opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] })}
+      >
+        {busy ? <ActivityIndicator size="small" color={c.text} /> : <GoogleMark />}
+        <Text variant="button">{t('Continue with Google')}</Text>
+      </Pressable>
     </>
   );
 }

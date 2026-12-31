@@ -22,8 +22,10 @@ export default function Groups() {
   const [joining, setJoining] = useState(false);
   const asked = useMyRequests().data ?? [];
   const deleted = useDeletedGroups().data?.length ?? 0;
+  const many = (groups.data?.filter((g) => !g.archivedAt && g.name.toLowerCase().includes(query.trim().toLowerCase())).length ?? 0) > 1;
   return (
-    <Page tab title={t('Groups')} actions={<>{wide ? <Button small icon="plus" label={t('New group')} onPress={() => router.push('/group/new')} /> : <><IconButton name="search" label={t('Search')} onPress={() => router.push('/search')} /><IconButton name="plus" label={t('New group')} onPress={() => router.push('/group/new')} /><IconButton name="settings" label={t('App settings')} onPress={openSettings} /></>}</>}>
+    <Page tab title={t('Groups')} actions={<>{wide ? <Button small icon="plus" label={t('New group')} onPress={() => router.push('/group/new')} /> : <><IconButton name="search" label={t('Search')} onPress={() => router.push('/search')} /><IconButton name="plus" label={t('New group')} onPress={() => router.push('/group/new')} /><IconButton name="settings" label={t('App settings')} onPress={openSettings} /></>}</>}
+      startOver={`${show} ${query}`} pinned={groups.data?.length ? <><Input value={query} onChangeText={setQuery} placeholder={t('Find a group')} aria-label={t('Find a group')} autoCorrect={false} returnKeyType="search" />{many || show !== 'all' ? <Chips tight label={t('Show')} value={show} onChange={setShow} options={[{ key: 'all', label: t('All'), minWidth: 60 }, { key: 'owed', label: t('You get back') }, { key: 'owe', label: t('You owe') }, { key: 'settled', label: t('Settled') }]} /> : null}</> : null}>
       <Gate of={groups}>
         {(all) => {
           const looking = query.trim().toLowerCase();
@@ -35,8 +37,6 @@ export default function Groups() {
           const settled = shown.filter((g) => !myBalances(g).length);
           return (
             <>
-              {all.length ? <Input value={query} onChangeText={setQuery} placeholder={t('Find a group')} aria-label={t('Find a group')} autoCorrect={false} returnKeyType="search" /> : null}
-              {open.length > 1 ? <Chips tight label={t('Show')} value={show} onChange={setShow} options={[{ key: 'all', label: t('All'), minWidth: 60 }, { key: 'owed', label: t('You get back') }, { key: 'owe', label: t('You owe') }, { key: 'settled', label: t('Settled') }]} /> : null}
               {open.length || looking ? null : <Empty icon="people-two" title={t('No groups yet')} body={t('Make one for a trip, your home or a night out.')}><Button icon="plus" label={t('Create a group')} onPress={() => router.push('/group/new')} /></Empty>}
               {busy.length ? <GroupList groups={busy} /> : null}
               {settled.length ? <GroupList groups={settled} /> : null}
