@@ -34,6 +34,7 @@ export const routes: readonly Route[] = [
   { name: 'GroupCategories', path: '/group/:id/categories' },
   { name: 'GroupConvert', path: '/group/:id/convert' },
   { name: 'GroupEdit', path: '/group/:id/edit' },
+  { name: 'GroupHistory', path: '/group/:id/history' },
   { name: 'GroupImport', path: '/group/:id/import' },
   { name: 'GroupInvite', path: '/group/:id/invite' },
   { name: 'GroupMember', path: '/group/:id/member/:memberId' },

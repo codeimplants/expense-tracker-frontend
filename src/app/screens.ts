@@ -30,6 +30,7 @@ export const screens: Record<string, LazyScreen> = {
   GroupCategories: lazyScreen(() => import('@/screens/group-categories')),
   GroupConvert: lazyScreen(() => import('@/screens/group-convert')),
   GroupEdit: lazyScreen(() => import('@/screens/group-edit')),
+  GroupHistory: lazyScreen(() => import('@/screens/group-history')),
   GroupImport: lazyScreen(() => import('@/screens/group-import')),
   GroupInvite: lazyScreen(() => import('@/screens/group-invite')),
   GroupMember: lazyScreen(() => import('@/screens/group-member')),

@@ -114,7 +114,7 @@ function Menu({ g, open, onClose }: { g: Group; open: boolean; onClose: () => vo
       <List>
         {write ? settingRow('repeat', t('Repeating expenses'), rules ? plural(rules, 'expense') : t('Rent, Wi-Fi and more'), go(`/group/${g.id}/recurring`)) : null}
         {settingRow('search', t('Search this group'), '', go(`/search?group=${g.id}`))}
-        {settingRow('history', t('History'), t('Every change'), go(`/activity?group=${g.id}`))}
+        {settingRow('history', t('History'), t('Every change'), go(`/group/${g.id}/history`))}
       </List>
       <List>{[settingRow('filter', t('App settings'), '', then(openSettings))]}</List>
     </Sheet>
