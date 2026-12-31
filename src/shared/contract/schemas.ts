@@ -114,6 +114,7 @@ export const zGroup = z.object({
   simplifyDebts: z.boolean(),
   hidden: z.boolean(),
   defaultSplit: zDefaultSplit.nullable(),
+  /** When you archived it. Others in the group are not told, and it stays where it is for them. */
   archivedAt: z.string().nullable(),
   createdBy: z.string().nullable(),
   createdAt: z.string(),
@@ -246,7 +247,9 @@ export const zConvertPreview = z.object({
 const baseVersion = zVersion.nullable();
 export const zSaveGroup = z.object({
   name: zName, type: z.enum(GROUP_TYPES), currency: zCurrency, color: z.enum(GROUP_COLORS),
-  simplifyDebts: z.boolean(), archived: z.boolean(), defaultSplit: zDefaultSplit.nullable(), baseVersion,
+  simplifyDebts: z.boolean(), defaultSplit: zDefaultSplit.nullable(), baseVersion,
+  /** Sent by older versions of the app. It only changes the sender's own archive. */
+  archived: z.boolean().optional(),
   /** Only read when the group is created. */
   timezone: zTimezone.optional(),
   myMemberId: zId.optional(),
@@ -257,7 +260,10 @@ export const zSaveMember = z.object({
   defaultWeight: z.number().int().min(0).max(1_000_000), active: z.boolean(), friendId: zId.nullable(),
   /** Copies a person you already share a group with, including their account. */
   sourceMemberId: zId.nullable().optional(), baseVersion,
+  /** When someone is removed: keep every expense and payment they are in, or delete those for the whole group. */
+  records: z.enum(['keep', 'delete']).optional(),
 });
+export const zMemberRecords = z.object({ count: z.number() });
 export const zSaveExpense = z.object({
   id: zId, groupId: zId, kind: z.enum(EXPENSE_KINDS), description: z.string().trim().min(1, 'Enter a description.').max(200),
   categoryId: zId.nullable(), amountMinor: zMinor, currency: zCurrency, rate: zRate.nullable(), rateDate: zDate.nullable(), rateSource: zOptionalText(60),

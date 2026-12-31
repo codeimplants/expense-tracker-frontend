@@ -13,13 +13,14 @@ const VERB = { add: 'Add “{name}”', save: 'Edit “{name}”', delete: 'Dele
 const PAYMENT = { add: 'Record a payment', save: 'Edit a payment', delete: 'Delete a payment', restore: 'Restore a payment' } as const;
 const OPS: Record<string, string> = {
   'group.new': 'Create the group “{name}”', 'group.save': 'Change the group “{name}”', 'group.delete': 'Delete the group “{name}”', 'group.restore': 'Restore the group “{name}”', 'group.leave': 'Leave the group “{name}”',
-  'member.new': 'Add {name} to the group', 'member.save': 'Change the details of {name}', 'member.delete': 'Remove {name} from the group', 'role.save': 'Change what {name} can do', 'reminders.save': 'Change the reminder setting',
+  'member.new': 'Add {name} to the group', 'member.save': 'Change the details of {name}', 'member.delete': 'Remove {name} from the group', 'role.save': 'Change what {name} can do', 'reminders.save': 'Change the reminder setting', 'archive.save': 'Archive the group “{name}”', 'archive.back': 'Take {name} out of the archive',
   'category.new': 'Add the category “{name}”', 'category.save': 'Change the category “{name}”', 'category.delete': 'Delete the category “{name}”', 'friend.new': 'Add {name} as a friend', 'friend.save': 'Change the details of {name}',
   'comment.new': 'Add a comment', 'comment.save': 'Add a comment', 'comment.delete': 'Delete a comment', 'note.new': 'Add the note “{name}”', 'note.save': 'Change the note “{name}”', 'note.delete': 'Delete the note “{name}”',
   'recurring.new': 'Set up the repeating expense “{name}”', 'recurring.save': 'Change the repeating expense “{name}”', 'recurring.delete': 'Stop the repeating expense “{name}”',
   'receipt.new': 'Add a receipt', 'receipt.save': 'Add a receipt', 'receipt.link': 'Add a receipt', 'receipt.delete': 'Remove a receipt', 'photo.new': 'Change the photo of “{name}”', 'photo.delete': 'Remove the photo of “{name}”', 'profile.save': 'Change your profile',
 };
-const opWords = (op: Op) => t(OPS[`${op.kind}.${op.isNew && op.act === 'save' ? 'new' : op.act}`] ?? 'Change “{name}”', { name: op.name });
+const actOf = (op: Op) => (op.isNew && op.act === 'save' ? 'new' : op.kind === 'member' && op.body.active === false ? 'delete' : op.kind === 'archive' && !op.body.archived ? 'back' : op.act);
+const opWords = (op: Op) => t(OPS[`${op.kind}.${actOf(op)}`] ?? 'Change “{name}”', { name: op.name });
 function words(c: QueuedChange, groups: readonly Group[]) {
   const g = groups.find((x) => c.groupIds.includes(x.id) || x.id === c.op?.groupId);
   const s = c.saves[0] ?? c.before;

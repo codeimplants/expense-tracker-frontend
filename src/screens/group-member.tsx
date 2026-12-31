@@ -1,5 +1,5 @@
 import { ROLES, uuidv7, zUpiId, type Group, type Member, type Role } from '@app/contract';
-import { ApiFailure, saveMember, setRole, useFriends, useGroup } from '@app/data';
+import { countRecords, saveMember, setRole, useFriends, useGroup } from '@app/data';
 import { formatFixed, parseFixed } from '@app/money';
 import { Avatar, Banner, Button, Chips, Empty, Field, List, ListRow, Stack, Text, useOverlays } from '@app/ui';
 import { useLocalSearchParams, useRouter } from '@app/nav';
@@ -7,14 +7,15 @@ import { useState } from 'react';
 import { useStale } from '@/components/conflict';
 import { Gate, Page, useAction, useBack, useSaveCheck, useUnsavedGuard } from '@/components/page';
 import { Section } from '@/components/rows-people';
-import { activeMembers, orKept, ROLE_NAMES } from '@/components/words';
+import { activeMembers, orKept, plural, ROLE_NAMES } from '@/components/words';
 import { Face } from '@/components/face';
+import { useThisIsMe } from '@/components/this-is-me';
 import { t } from '@/i18n';
 
 export default function MemberPage() {
   const { id, memberId } = useLocalSearchParams<{ id: string; memberId: string }>();
   const group = useGroup(id);
-  const back = `/group/${id}/settings`;
+  const back = `/group/${id}/members`;
   const g = group.data;
   if (!g) return <Page back={back} title={t('Person')}><Gate of={group}>{() => null}</Gate></Page>;
   if (memberId === 'new') return <AddPeople g={g} back={back} />;
@@ -63,6 +64,7 @@ function EditMember({ g, m, back }: { g: Group; m: Member; back: string }) {
   const [tried, setTried] = useState(false);
   const dirty = JSON.stringify(form) !== JSON.stringify(start);
   const leave = useUnsavedGuard(dirty);
+  const thisIsMe = useThisIsMe(g);
   const account = !!m.userId;
   const weight = parseFixed(form.weight, 3);
   const errors = {
@@ -86,24 +88,30 @@ function EditMember({ g, m, back }: { g: Group; m: Member; back: string }) {
     if (role !== 'owner' && !(await sure(undefined, t('Change what {name} can do to “{role}”?', { name: m.name, role: t(ROLE_NAMES[role]) }), t('Change it')))) return;
     await run(async () => { await setRole(g.id, m.id, role); toast(orKept(t('Changed.'))); });
   };
-  const settle = async () => {
-    const pick = await choose({ title: t('{name} still has a balance', { name: m.name }), body: t('Settle it first, then remove them.'), options: [{ key: 'settle', label: t('Settle up'), kind: 'primary' }, { key: 'no', label: t('Not now') }] });
-    if (pick === 'settle') leave(() => router.push(`/group/${g.id}/settle`));
-  };
-  const remove = async () => {
-    if (g.balances.some((b) => b.memberId === m.id)) return settle();
-    if (!(await confirm({ title: t('Remove {name}?', { name: m.name }), body: t('Past expenses keep their name. New ones won’t include them.'), confirm: t('Remove'), danger: true }))) return;
-    await run(async () => {
-      try {
-        await saveMember(g.id, m.id, { ...body(false), name: m.name, defaultWeight: m.defaultWeight, baseVersion: m.version });
-      } catch (e) {
-        if (e instanceof ApiFailure && e.code === 'has_debts') return void settle();
-        throw e;
-      }
-      toast(orKept(t('{name} removed.', { name: m.name })));
-      leave(goBack);
+  /** What should happen to the expenses and payments somebody is in. Null: nobody is removed after all. */
+  const askRecords = async (): Promise<'keep' | 'delete' | null> => {
+    const count = g.lastExpenseOn || g.expenseCount || g.balances.length ? await countRecords(g.id, m.id) : 0;
+    const title = t('Remove {name}?', { name: m.name });
+    if (count === 0) return (await confirm({ title, body: t('They have no expenses or payments in this group.'), confirm: t('Remove'), danger: true })) ? 'keep' : null;
+    const pick = await choose({
+      title,
+      body: `${count === null ? t('{name} may have expenses and payments in this group.', { name: m.name }) : t('{name} is part of {count} in this group.', { name: m.name, count: plural(count, 'entry', 'entries') })}\n\n${t('Keep them, and everything stays under their name, with any balance. Only the person leaves the group.')}`,
+      options: [{ key: 'keep', label: t('Keep records, remove person'), kind: 'primary' }, { key: 'delete', label: t('Delete records too'), kind: 'danger' }, { key: 'no', label: t('Cancel'), kind: 'secondary' }],
     });
+    if (pick !== 'delete') return pick === 'keep' ? 'keep' : null;
+    const sureTo = await confirm({
+      title: count === null ? t('Delete all their records?') : t('Delete {count}?', { count: plural(count, 'entry', 'entries') }),
+      body: t('Every expense and payment with {name} is deleted for the whole group, including what other people paid or shared in them. Balances are worked out again. You can restore each one from the group’s history.', { name: m.name }), confirm: t('Delete and remove'), danger: true,
+    });
+    return sureTo ? 'delete' : null;
   };
+  const remove = () => void run(async () => {
+    const records = await askRecords();
+    if (!records) return;
+    if ((await saveOver('this person', m.version, (baseVersion) => saveMember(g.id, m.id, { ...body(false), name: m.name, defaultWeight: m.defaultWeight, records, baseVersion }))) !== 'saved') return;
+    toast(orKept(t('{name} removed.', { name: m.name })));
+    leave(goBack);
+  });
   return (
     <Page back={back} kicker={g.name} title={m.name} footer={<Button label={t('Save')} busy={busy} disabled={!dirty} onPress={save} />}>
       {account ? <Banner icon="person">{t('{name} has an account and looks after their own name and details.', { name: m.name })}</Banner> : (
@@ -122,7 +130,13 @@ function EditMember({ g, m, back }: { g: Group; m: Member; back: string }) {
           <Chips<Role> label={t('Permission')} value={m.role} onChange={(role) => void change(role)} options={ROLES.map((r) => ({ key: r, label: t(ROLE_NAMES[r]) }))} />
         </Stack>
       ) : null}
-      <Button kind="danger" icon="trash" label={t('Remove from group')} busy={busy} onPress={() => void remove()} />
+      {account || g.hidden ? null : (
+        <Stack gap={6}>
+          <Button kind="secondary" icon="person" label={t('This is me')} busy={busy} onPress={() => void run(async () => { if (await thisIsMe(m)) leave(goBack); })} />
+          <Text variant="small" tone="textMuted" center>{t('If an import added you a second time, this joins the two.')}</Text>
+        </Stack>
+      )}
+      <Button kind="danger" icon="trash" label={t('Remove from group')} busy={busy} onPress={remove} />
     </Page>
   );
 }

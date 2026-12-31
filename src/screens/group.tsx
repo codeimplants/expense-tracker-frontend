@@ -12,13 +12,14 @@ import { useArchive } from '@/components/archive';
 import { useExport } from '@/components/export';
 import { GroupNotes } from '@/components/group-notes';
 import { GroupTotals } from '@/components/group-totals';
-import { Gate, Page } from '@/components/page';
+import { Gate, Page, useAction } from '@/components/page';
 import { PaymentSheet } from '@/components/payment-sheet';
 import { openSettings, settingRow } from '@/components/settings-sheet';
 import { Section } from '@/components/rows-people';
 import { useNewExpense } from '@/components/tab-bar';
 import { activeMembers, abs, canWrite, money, nameIn, plural } from '@/components/words';
 import { GroupPicture } from '@/components/group-picture';
+import { maybeMe, useThisIsMe } from '@/components/this-is-me';
 
 type Tab = 'expenses' | 'balances' | 'totals' | 'notes';
 const NONE: never[] = [];
@@ -42,7 +43,7 @@ function Standing({ g }: { g: Group }) {
             </View>
           );
         })}
-        {mine.length ? null : <Text variant="heading" role="none">{t('You’re settled up here')}</Text>}
+        {mine.length ? null : <Text variant="heading" role="none">{g.debts.length ? t('You owe nothing here, but others still do') : t('You’re settled up here')}</Text>}
       </View>
     </View>
   );
@@ -71,12 +72,20 @@ function Head({ g, empty }: { g: Group; empty: boolean }) {
       <GroupPicture g={g} size={64} />
       <Text variant="display" center numberOfLines={2} style={{ marginTop: 6 }}>{g.name}</Text>
       {empty ? <Text center style={{ maxWidth: 300 }}>{t('No expenses yet. Add the first one, and we’ll keep count.')}</Text>
-        : mine.length ? mine.map(line) : <Text center>{g.debts.length ? t('You’re settled up here') : t('Everyone is settled up')}</Text>}
+        : mine.length ? mine.map(line) : <Text center>{g.debts.length ? t('You owe nothing here, but others still do') : t('Everyone is settled up')}</Text>}
       {!canWrite(g) ? null : g.debts.length ? <Button label={t('Settle up')} onPress={() => (only ? setPaying(true) : router.push(`/group/${g.id}/settle`))} style={button} />
         : <Button label={t('Add an expense')} onPress={add} style={button} />}
       <PaymentSheet group={g} debt={paying ? only : null} onClose={() => setPaying(false)} />
     </View>
   );
+}
+/** After an import you can be in a group twice: as yourself, and under the name from the other app. */
+function TwiceHere({ g }: { g: Group }) {
+  const [busy, run] = useAction();
+  const thisIsMe = useThisIsMe(g);
+  const twin = maybeMe(g);
+  if (!twin) return null;
+  return <Banner icon="person" action={{ label: t('This is me'), onPress: () => { if (!busy) void run(() => thisIsMe(twin)); } }}>{t('Are you also {name}? The old entries are under that name, so they don’t count for you yet.', { name: twin.name })}</Banner>;
 }
 /** In place of the expenses of a new group: the people in it, and ways to add more. */
 function WhoIsComing({ g }: { g: Group }) {
@@ -108,9 +117,9 @@ function Menu({ g, open, onClose }: { g: Group; open: boolean; onClose: () => vo
       <List>
         {settingRow('people-two', t('Members'), plural(activeMembers(g).length, 'person', 'people'), go(`/group/${g.id}/members`))}
         {settingRow('settings', t('Settings'), t('Currency, categories, how debts work'), go(`/group/${g.id}/settings`))}
-        {write ? settingRow('upload', t('Bring in old expenses'), t('Read a file that Splitwise exported'), go(`/group/${g.id}/import`)) : null}
+        {write ? settingRow('upload', t('Bring in old expenses'), t('From Splitwise or any other app'), go(`/group/${g.id}/import`)) : null}
         {settingRow('download', t('Export'), t('Excel or CSV file'), then(save))}
-        {write ? settingRow('archive', g.archivedAt ? t('Take out of the archive') : t('Archive'), g.archivedAt ? t('Show it with your other groups again') : t('Hide it for everyone, keep everything'), then(archive)) : null}
+        {settingRow('archive', g.archivedAt ? t('Take out of the archive') : t('Archive'), g.archivedAt ? t('Show it with your other groups again') : t('Hide it only for you, keep everything'), then(archive))}
         {g.lastExpenseOn ? null : settingRow('comment', t('Notes'), t('Things everyone should know'), then(() => router.setParams({ tab: 'notes' })))}
       </List>
       <List>
@@ -148,8 +157,9 @@ export default function GroupPage() {
     <View style={{ gap: 14 }}>
       {wide ? null : <Head g={g} empty={empty} />}
       {fresh ? null : <View style={wide ? { width: 440, maxWidth: '100%', marginBottom: tab === 'expenses' ? 14 : 0 } : { marginTop: 4 }}>{tabs}</View>}
+      <TwiceHere g={g} />
       {g.joinRequests ? <Banner icon="add-person" action={{ label: t('Review'), onPress: people }}>{t('{count} to join', { count: plural(g.joinRequests, 'request') })}</Banner> : null}
-      {g.archivedAt ? <Banner icon="archive">{t('This group is archived. You can still read and change it.')}</Banner> : null}
+      {g.archivedAt ? <Banner icon="archive">{t('You archived this group. The others in it still see it as before.')}</Banner> : null}
     </View>
   );
   return (

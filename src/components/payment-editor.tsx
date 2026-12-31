@@ -74,7 +74,9 @@ export function PaymentEditor({ group: g, expense, from: from0, to: to0, currenc
       leave(goBack);
     });
   };
-  const options = activeMembers(g).map((m) => ({ key: m.id, label: m.id === g.myMemberId ? t(t('You')) : m.name, left: <Face g={g} id={m.id} /> }));
+  // Somebody who was removed can still owe money, or be owed.
+  const gone = g.members.filter((m) => !m.active && (m.id === form.from || m.id === form.to || g.debts.some((d) => d.from === m.id || d.to === m.id)));
+  const options = [...activeMembers(g), ...gone].map((m) => ({ key: m.id, label: m.id === g.myMemberId ? t(t('You')) : m.name, left: <Face g={g} id={m.id} /> }));
   const who = (id: string, label: string, key: 'from' | 'to') => (
     <Pressable role="button" aria-label={`${label}: ${nameIn(g, id, t('You'))}`} onPress={() => setSheet(key)} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, padding: 14, borderRadius: 22, backgroundColor: pressed ? c.accentSoft : c.surface, borderWidth: 1, borderColor: c.edge })}>
       <Face g={g} id={id} size={56} /><Text variant="small" tone="textMuted">{label}</Text><Row gap={2}><Text variant="strong" numberOfLines={1}>{nameIn(g, id, t('You'))}</Text><Icon name="down" size={15} color={c.textMuted} /></Row>

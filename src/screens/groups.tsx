@@ -30,7 +30,7 @@ export default function Groups() {
           const named = all.filter((g) => g.name.toLowerCase().includes(looking));
           const open = named.filter((g) => !g.archivedAt);
           const old = named.filter((g) => g.archivedAt);
-          const shown = open.filter((g) => { const mine = myBalances(g); return show === 'all' || (show === 'settled' ? !mine.length : (show === 'owe' ? below(mine) : above(mine)).length > 0); });
+          const shown = open.filter((g) => { const mine = myBalances(g); return show === 'all' || (show === 'settled' ? !mine.length && !g.debts.length : (show === 'owe' ? below(mine) : above(mine)).length > 0); });
           const busy = shown.filter((g) => myBalances(g).length);
           const settled = shown.filter((g) => !myBalances(g).length);
           return (

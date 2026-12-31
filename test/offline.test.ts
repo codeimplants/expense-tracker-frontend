@@ -60,6 +60,20 @@ describe('without a connection', () => {
     await q.flush();
     expect(sent).toEqual(['group.save@null', 'photo.save@null', 'photo.delete@null']);
   });
+  it('archives a group at once for yourself, and an edit after it leaves the archive alone', async () => {
+    up = false;
+    const q = make();
+    await q.add({ type: 'op', op: newGroup, expenseIds: [], groupIds: [GROUP] });
+    await q.add({ type: 'op', op: op({ kind: 'archive', id: GROUP, body: { archived: true } }), expenseIds: [], groupIds: [GROUP] });
+    await q.add({ type: 'op', op: op({ kind: 'group', id: GROUP, groupId: null, version: 0, body: { name: 'Goa 2' } }), expenseIds: [], groupIds: [GROUP] });
+    const shown = () => applyOps({ groups: [], friends: [] } as unknown as Parameters<typeof applyOps>[0], q.items.get(), { userId: id(9), name: 'Me' }).groups[0]!;
+    expect([shown().name, shown().archivedAt !== null]).toEqual(['Goa 2', true]);
+    await q.add({ type: 'op', op: op({ kind: 'archive', id: GROUP, body: { archived: false } }), expenseIds: [], groupIds: [GROUP] });
+    expect(shown().archivedAt).toBeNull();
+    up = true;
+    await q.flush();
+    expect(sent).toEqual(['group.save@null', 'archive.save@null', 'group.save@0', 'archive.save@null']);
+  });
   it('gives a second edit the version that the first one got', async () => {
     up = false;
     const q = make();

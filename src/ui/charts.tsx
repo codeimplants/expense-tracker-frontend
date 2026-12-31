@@ -32,7 +32,7 @@ export function ColumnChart({ bars, title, height = 150, start, onChoose }: { ba
   return (
     <View role="group" aria-label={title} style={{ gap: space.m }}>
       {chosen ? <Readout name={chosen.hint ?? chosen.label} value={chosen.valueText} /> : null}
-      <ScrollView ref={scroll} horizontal scrollEnabled={!fits} showsHorizontalScrollIndicator={false} contentContainerStyle={fits ? { width: '100%' } : { flexGrow: 1 }} onContentSizeChange={() => { if (!fits) scroll.current?.scrollToEnd({ animated: false }); }}>
+      <ScrollView ref={scroll} horizontal scrollEnabled={!fits} showsHorizontalScrollIndicator={!fits} contentContainerStyle={fits ? { width: '100%' } : { flexGrow: 1 }} onContentSizeChange={() => { if (!fits) scroll.current?.scrollToEnd({ animated: false }); }}>
         <View style={fits ? { flexDirection: 'row', width: '100%' } : { flexDirection: 'row', flexGrow: 1 }}>
           {bars.map((b, i) => {
             const on = b.key === chosen?.key;

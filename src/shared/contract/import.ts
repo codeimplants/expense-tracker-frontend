@@ -1,5 +1,5 @@
 import { allocate, computeShares, isCurrency, parseAmount } from '@app/money';
-import { CATEGORIES } from './categories';
+import { CATEGORIES, guessCategory } from './categories';
 import { hashText, uuidv7 } from './ids';
 import { RuleError } from './rules';
 import type { SaveExpense } from './schemas';
@@ -18,15 +18,20 @@ export interface ImportRow {
   /** In the same order as `people`. Above zero: the row left them owed money. */
   nets: bigint[];
   key: string;
+  /** Files that say who paid and who shares. `who` is a place in `people`. Without amounts it is split equally. */
+  how?: { kind: 'expense' | 'income' | 'transfer'; paid: ImportPart[]; shares: ImportPart[] };
 }
+export interface ImportPart { who: number; minor: bigint | null }
 export interface ParsedImport {
   people: string[];
   rows: ImportRow[];
   rejected: { line: number; text: string; reason: string }[];
   currencies: string[];
+  /** Who shares the rows that do not say so, when there are any. */
+  everyone?: 'group' | 'file';
 }
 
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, mark = ','): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -38,7 +43,7 @@ export function parseCsv(text: string): string[][] {
       if (c === '"' && source[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false;
       else cell += c;
     } else if (c === '"' && cell === '') quoted = true;
-    else if (c === ',') { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') {
+    else if (c === mark) { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') {
       if (c === '\r' && source[i + 1] === '\n') i++;
       row.push(cell);
       rows.push(row);
@@ -53,9 +58,8 @@ export function parseCsv(text: string): string[][] {
 const HEADER = ['date', 'description', 'category', 'cost', 'currency'];
 const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
 
-export function parseSplitwise(text: string): ParsedImport {
-  if (text.length > 5_000_000) throw new RuleError('This file is too large. The limit is 5 MB.');
-  const all = parseCsv(text);
+export function parseSplitwise(file: string | string[][]): ParsedImport {
+  const all = typeof file === 'string' ? parseCsv(file) : file;
   const start = all.findIndex((r) => HEADER.every((h, i) => r[i]?.trim().toLowerCase() === h));
   if (start < 0) throw new RuleError('This does not look like a Splitwise export. The first columns should be Date, Description, Category, Cost, Currency.');
   const people = all[start]!.slice(5).map((p) => p.trim());
@@ -100,10 +104,11 @@ const WORDS: [RegExp, string][] = [
   [/furniture/i, 'furniture'], [/household|clean/i, 'household'], [/maintenance/i, 'help'], [/electric/i, 'electricity'], [/water/i, 'water'], [/heat|gas/i, 'gas'], [/internet|phone|tv/i, 'internet'],
   [/cloth|electronics/i, 'shopping'], [/medical/i, 'health'], [/insurance|tax/i, 'insurance'], [/gift/i, 'gifts'], [/pet/i, 'pets'], [/child/i, 'kids'], [/education/i, 'education'],
 ];
-const categoryFor = (name: string): string | null => {
+const categoryFor = (name: string, description = ''): string | null => {
   const key = WORDS.find(([w]) => w.test(name))?.[1];
-  return CATEGORIES.find((c) => c.key === key)?.id ?? null;
+  return CATEGORIES.find((c) => c.key === key || same(c.name, name))?.id ?? guessCategory(name) ?? guessCategory(description);
 };
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** The file only has each person's net change, so who paid is worked out from it. Balances are exact. */
 export function expenseFromImport(row: ImportRow, groupId: string, batchId: string, memberIds: readonly string[], rate: { rate: string; date: string; source: string } | null): SaveExpense {
@@ -113,11 +118,28 @@ export function expenseFromImport(row: ImportRow, groupId: string, batchId: stri
   const gained = [...nets].filter(([, n]) => n > 0n);
   const lost = [...nets].filter(([, n]) => n < 0n);
   const common = {
-    id, groupId, description: (row.description || 'Imported').slice(0, 200), categoryId: categoryFor(row.category), amountMinor: row.costMinor, currency: row.currency,
+    id, groupId, description: (row.description || 'Imported').slice(0, 200), categoryId: categoryFor(row.category, row.description), amountMinor: row.costMinor, currency: row.currency,
     rate: rate?.rate ?? null, rateDate: rate?.date ?? null, rateSource: rate?.source ?? null, occurredOn: row.date, notes: null, entryMode: 'total' as const,
     batchId, importKey: row.key, parts: [], items: [], splitType: 'exact' as const, baseVersion: null,
   };
   const line = (memberId: string, v: bigint) => ({ memberId, inputValue: v, amountMinor: v, locked: true });
+  if (row.how) {
+    // Two names in the file can be the same person here, so their parts are put together.
+    const parts = (list: readonly ImportPart[]) => {
+      const known = new Map<string, bigint>();
+      for (const p of list) known.set(memberIds[p.who]!, (known.get(memberIds[p.who]!) ?? 0n) + (p.minor ?? 1n));
+      return allocate(row.costMinor, [...known].map(([id, weight]) => ({ id, weight })), id);
+    };
+    const { kind } = row.how;
+    const payers = [...parts(row.how.paid)].map(([memberId, amountMinor]) => ({ memberId, amountMinor })).filter((p) => p.amountMinor > 0n);
+    const shares = [...parts(row.how.shares)].filter(([, v]) => v > 0n);
+    if (kind === 'transfer' && payers[0]!.memberId !== shares[0]![0]) return { ...common, kind, categoryId: null, payers, shares: [line(shares[0]![0], row.costMinor)] };
+    const equal = row.how.shares.every((s) => s.minor === null) && new Set(row.how.shares.map((s) => memberIds[s.who])).size === row.how.shares.length && shares.length === row.how.shares.length;
+    return {
+      ...common, kind: kind === 'transfer' ? 'expense' : kind, payers, ...(equal ? { splitType: 'equal' as const } : {}),
+      shares: shares.map(([memberId, v]) => (equal ? { memberId, inputValue: 1n, amountMinor: v, locked: false } : line(memberId, v))),
+    };
+  }
   if (/payment/i.test(row.category) && gained.length === 1 && lost.length === 1 && gained[0]![1] === row.costMinor) {
     return { ...common, kind: 'transfer', categoryId: null, payers: [{ memberId: gained[0]![0], amountMinor: row.costMinor }], shares: [line(lost[0]![0], row.costMinor)] };
   }

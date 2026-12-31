@@ -1,10 +1,10 @@
 import {
-  isCounted, LIMITS, toWire, uuidv7, zExpense, zGroup, zLiveSplit, type BulkRate, type Expense, type ExpenseWire, type Group, type LiveSplit, type Note, type Role, type SaveCategory, type SaveExpense,
+  isCounted, LIMITS, toWire, uuidv7, zExpense, zGroup, zLiveSplit, zMemberRecords, type BulkRate, type Expense, type ExpenseWire, type Group, type LiveSplit, type Note, type Role, type SaveCategory, type SaveExpense,
   type SaveFriend, type SaveGroup, type SaveLiveSplit, type SaveMember, type SaveNote, type SaveRecurring, type Wire,
 } from '@app/contract';
 import type { z } from 'zod';
 import { cachedGroups, loadedExpenses, queryClient, queue, refreshGroup } from './client';
-import { apiBase, authHeaders, request } from './http';
+import { apiBase, authHeaders, isOffline, request } from './http';
 import { draftRecord } from './overlay';
 import { perform } from './perform';
 import { platform } from './platform';
@@ -93,11 +93,30 @@ export async function saveGroup(id: string, { baseVersion, ...body }: SaveGroup)
   });
 }
 export const groupInput = (g: Group, over: Partial<SaveGroup> = {}): SaveGroup => ({
-  name: g.name, type: g.type, currency: g.currency, color: g.color as SaveGroup['color'], simplifyDebts: g.simplifyDebts, archived: g.archivedAt !== null, defaultSplit: g.defaultSplit, baseVersion: g.version, ...over,
+  name: g.name, type: g.type, currency: g.currency, color: g.color as SaveGroup['color'], simplifyDebts: g.simplifyDebts, defaultSplit: g.defaultSplit, baseVersion: g.version, ...over,
 });
 export async function saveMember(groupId: string, memberId: string, { baseVersion, ...body }: SaveMember): Promise<void> {
   const isNew = baseVersion === null;
   await perform({ kind: 'member', id: memberId, groupId, version: baseVersion, isNew, name: body.name, body, makes: isNew ? [memberId] : [] });
+}
+/** How many expenses and payments somebody is in. Null: there is no connection to ask. */
+export async function countRecords(groupId: string, memberId: string): Promise<number | null> {
+  try {
+    return zMemberRecords.parse(await request('GET', `/v1/groups/${groupId}/members/${memberId}/records`)).count;
+  } catch (e) {
+    if (isOffline(e)) return null;
+    throw e;
+  }
+}
+/** Makes somebody without an account the same person as you. Needs a connection, because it changes many expenses at once. */
+export async function takeOver(groupId: string, memberId: string): Promise<void> {
+  await request('POST', `/v1/groups/${groupId}/members/${memberId}/take-over`, { body: {}, timeoutMs: 60_000 });
+  await queryClient.invalidateQueries({ queryKey: ['overview'] });
+  refreshGroup(groupId);
+}
+/** Only for the person who does it. Everyone else keeps the group where it is. */
+export async function setArchived(groupId: string, archived: boolean): Promise<void> {
+  await perform({ kind: 'archive', id: groupId, groupId, name: groupName(groupId), body: { archived } });
 }
 export async function leaveGroup(id: string): Promise<void> {
   await perform({ kind: 'group', act: 'leave', id, name: groupName(id) });

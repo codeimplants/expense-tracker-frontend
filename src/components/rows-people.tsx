@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { t } from '@/i18n';
 import { Owed } from './rows';
 import { shortBalance } from './sidebar';
-import { activeMembers, plural } from './words';
+import { activeMembers, plural, settledWords } from './words';
 import { GroupPicture } from './group-picture';
 
 export function GroupList({ groups }: { groups: readonly Group[] }) {
@@ -19,7 +19,7 @@ export function GroupList({ groups }: { groups: readonly Group[] }) {
         const people = count > 1 ? plural(count, 'person', 'people') : t('nobody else here yet');
         return (
           <ListRow key={g.id} testID="group-row" left={<GroupPicture g={g} size={48} />} title={g.name} subtitle={g.archivedAt ? `${people} · ${t('Archived')}` : people}
-            label={[g.name, people, shortBalance(mine) || t('settled up')].join(', ')} right={<Owed balances={mine} plus={t('you get back')} minus={t('you owe')} />} onPress={() => router.push(`/group/${g.id}`)} />
+            label={[g.name, people, shortBalance(mine) || settledWords(g)].join(', ')} right={<Owed balances={mine} plus={t('you get back')} minus={t('you owe')} none={settledWords(g)} />} onPress={() => router.push(`/group/${g.id}`)} />
         );
       })}
     </List>

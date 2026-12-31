@@ -45,14 +45,17 @@ export function verifyMoney(input: SaveExpense, groupCurrency: string): CountedE
   return countedExpense(input, groupCurrency);
 }
 
-/** People already on the expense may stay after they leave the group. Nobody else outside it can be added. */
+/**
+ * People already on the expense may stay after they leave the group. Nobody else outside it can be added, except to a
+ * payment: somebody who was removed can still owe money, or be owed.
+ */
 export function checkPeople(input: SaveExpense, members: ReadonlyMap<string, { name: string; active: boolean }>, before: Expense | null): void {
   const already = new Set(before ? [...before.payers, ...before.shares].map((l) => l.memberId) : []);
   const mentioned = new Set([...input.payers, ...input.shares, ...input.items.flatMap((i) => i.members)].map((l) => l.memberId));
   for (const id of mentioned) {
     const m = members.get(id);
     if (!m) throw new RuleError('Someone in this expense is not in the group.', 'not_a_member');
-    if (!m.active && !already.has(id)) throw new RuleError(`${m.name} is no longer in the group.`, 'inactive_member');
+    if (!m.active && input.kind !== 'transfer' && !already.has(id)) throw new RuleError(`${m.name} is no longer in the group.`, 'inactive_member');
   }
 }
 
@@ -84,7 +87,7 @@ export function checkTemplate(t: Template, groupId: string, groupCurrency: strin
 
 /** The parts of a group that its history shows. */
 export const groupSnapshot = (g: Group) => ({
-  name: g.name, type: g.type, currency: g.currency, color: g.color, simplifyDebts: g.simplifyDebts, archivedAt: g.archivedAt, defaultSplit: g.defaultSplit,
+  name: g.name, type: g.type, currency: g.currency, color: g.color, simplifyDebts: g.simplifyDebts, defaultSplit: g.defaultSplit,
 });
 
 /** Future-dated entries wait for their date. The group's own time zone decides, so everyone sees the same balances. */

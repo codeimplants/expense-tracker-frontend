@@ -7,7 +7,7 @@ import type { QueuedChange } from './queue';
  * wait on the device, be shown before the server has it, and be sent later.
  */
 export interface Op {
-  kind: 'group' | 'member' | 'role' | 'reminders' | 'category' | 'friend' | 'comment' | 'note' | 'recurring' | 'receipt' | 'photo' | 'profile' | 'memory' | 'read';
+  kind: 'group' | 'member' | 'role' | 'reminders' | 'archive' | 'category' | 'friend' | 'comment' | 'note' | 'recurring' | 'receipt' | 'photo' | 'profile' | 'memory' | 'read';
   act: 'save' | 'delete' | 'restore' | 'leave' | 'link';
   /** What it changes. */
   id: string;
@@ -59,6 +59,7 @@ export function callOf(op: Op): Call {
     case 'member.save': return { method: 'PUT', path: `/v1/groups/${g}/members/${id}`, body: save };
     case 'role.save': return { method: 'PUT', path: `/v1/groups/${g}/members/${id}/role`, body: op.body };
     case 'reminders.save': return { method: 'PUT', path: `/v1/groups/${g}/reminders`, body: op.body };
+    case 'archive.save': return { method: 'PUT', path: `/v1/groups/${g}/archive`, body: op.body };
     case 'category.save': return { method: 'PUT', path: `/v1/groups/${g}/categories/${id}`, body: op.body };
     case 'category.delete': return { method: 'DELETE', path: `/v1/groups/${g}/categories/${id}` };
     case 'friend.save': return { method: 'PUT', path: `/v1/friends/${id}`, body: save };
@@ -127,13 +128,13 @@ export function applyOp(o: OverviewWire, op: Op, at: string, me: Me): OverviewWi
       if (op.act === 'delete' || op.act === 'leave') return { ...o, groups: o.groups.filter((g) => g.id !== op.id) };
       if (op.act !== 'save') return o;
       const { members, myMemberId, archived, timezone: _t, baseVersion: _b, ...fields } = op.body as unknown as SaveGroup;
-      if (!op.isNew) return inGroup(op.id, (g) => ({ ...g, ...(fields as unknown as Partial<GroupWire>), archivedAt: archived ? g.archivedAt ?? at : null }));
+      if (!op.isNew) return inGroup(op.id, (g) => ({ ...g, ...(fields as unknown as Partial<GroupWire>), archivedAt: (archived ?? g.archivedAt !== null) ? g.archivedAt ?? at : null }));
       if (o.groups.some((g) => g.id === op.id)) return o;
       const g = blankGroup(op.id, at, me, myMemberId!);
       return { ...o, groups: [...o.groups, { ...g, ...(fields as unknown as Partial<GroupWire>), members: [...g.members, ...(members ?? []).map((m) => newMember(o, op.id, m))] }] };
     }
     case 'member': {
-      const { sourceMemberId, baseVersion: _b, ...fields } = op.body as unknown as SaveMember;
+      const { sourceMemberId, baseVersion: _b, records: _r, ...fields } = op.body as unknown as SaveMember;
       if (!op.isNew) return people((m) => ({ ...m, ...fields, friendId: m.friendId }));
       return inGroup(op.groupId, (g) => {
         if (g.members.some((m) => m.id === op.id)) return g;
@@ -147,6 +148,7 @@ export function applyOp(o: OverviewWire, op: Op, at: string, me: Me): OverviewWi
     case 'role': return people((m) => ({ ...m, role: op.body.role as Member['role'] }));
     case 'photo': return inGroup(op.groupId, (g) => ({ ...g, photoId: op.act === 'save' ? op.id : g.photoId === op.id ? null : g.photoId ?? null }));
     case 'reminders': return inGroup(op.groupId, (g) => ({ ...g, members: g.members.map((m) => (m.id === g.myMemberId ? { ...m, remindersEnabled: !!op.body.enabled } : m)) }));
+    case 'archive': return inGroup(op.groupId, (g) => ({ ...g, archivedAt: op.body.archived ? g.archivedAt ?? at : null }));
     case 'category': return inGroup(op.groupId, (g) => {
       if (op.act === 'delete') return { ...g, categories: g.categories.filter((c) => c.id !== op.id) };
       const mine = { id: op.id, key: 'custom', ...(op.body as { name: string; icon: string; color: string }) };

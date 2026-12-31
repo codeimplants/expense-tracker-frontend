@@ -128,7 +128,7 @@ export function activityWords(a: Activity, myUserId: string, group?: Group): Act
       if (a.action === 'joined') return say({ other: name ? '{name} joined {group}' : '{who} joined {group}' }, 'person', '', undefined, '');
       const role = a.action === 'role_changed' ? t(ROLE_NAMES[text(a.after, 'role') as Role] ?? '') : '';
       return say({
-        created: '{who} added {name}', removed: '{who} removed {name}', admitted: '{who} let {name} in', claimed: '{name} joined and took their place', reminded: '{who} sent {name} a reminder', account_deleted: '{who} deleted their account. Their name stays',
+        created: '{who} added {name}', removed: '{who} removed {name}', admitted: '{who} let {name} in', claimed: '{name} joined and took their place', reminded: '{who} sent {name} a reminder', account_deleted: '{who} deleted their account. Their name stays', merged: '{who} took over everything under {name}',
         updated: '{who} changed the details of {name}', role_changed: '{who} changed what {name} can do', other: '{who} made a change',
       }, a.action === 'reminded' ? 'bell' : 'person', role);
     }
@@ -139,6 +139,8 @@ const currencyOf = (r: Record<string, unknown> | null) => text(r, 'currency');
 
 /** The person entry behind a group member, for links to their page. */
 export const personOf = (people: readonly Person[] | undefined, memberId: string): Person | undefined => people?.find((p) => p.places.some((x) => x.member.id === memberId));
+/** For a group in which you owe nothing and are owed nothing. The others may not be done yet. */
+export const settledWords = (g: Group): string => (g.debts.length ? t('others still owe') : t('settled up'));
 /** An amount as somebody would type it: no currency, and no decimals when they are zero. */
 export const amountText = (minor: bigint, currency: string): string => toDecimalString(minor, currency).replace(/\.0+$/, '');
 /** The message that goes with an invite link. */

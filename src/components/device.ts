@@ -22,13 +22,13 @@ export async function pickPhoto(from: 'camera' | 'library', side = 2200): Promis
   if (a.fileSize && a.fileSize > LIMITS.attachmentBytes) throw new Error(t(TOO_LARGE));
   return { uri: a.uri, mime: a.type ?? 'image/jpeg' };
 }
-/** The text of a file somebody chooses, or null when they back out. */
-export async function pickTextFile(): Promise<{ name: string; text: string } | null> {
+/** A file somebody chooses, or null when they back out. */
+export async function pickTableFile(): Promise<{ name: string; bytes: Uint8Array } | null> {
   const [{ pick, isErrorWithCode, errorCodes }, { default: fs }] = await Promise.all([import('@react-native-documents/picker'), import('react-native-fs')]);
   try {
     const [f] = await pick({ allowMultiSelection: false });
     if (f.size && f.size > LIMITS.attachmentBytes) throw new Error(t('That file is too large.'));
-    return { name: f.name ?? 'file', text: await fs.readFile(f.uri, 'utf8') };
+    return { name: f.name ?? 'file', bytes: Uint8Array.from(atob(await fs.readFile(f.uri, 'base64')), (c) => c.charCodeAt(0)) };
   } catch (e) {
     if (isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED) return null;
     throw e;

@@ -18,7 +18,7 @@ export const today = (): string => {
 export const monthName = (date: string) => say(`${date.slice(0, 7)}-01`, { month: 'long', year: 'numeric' });
 /** 1 is Monday. The first of January 2024 was one. */
 export const weekdayName = (day: number, style: 'short' | 'long' = 'short') => say(`2024-01-0${day}`, { weekday: style });
-export const shortMonth = (date: string) => say(`${date.slice(0, 7)}-01`, { month: 'short' });
+export const shortMonth = (date: string, year = false) => say(`${date.slice(0, 7)}-01`, { month: 'short', ...(year ? { year: '2-digit' } : {}) });
 export function dateText(date: string): string {
   const now = today();
   if (date === now) return t('Today');

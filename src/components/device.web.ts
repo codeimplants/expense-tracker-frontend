@@ -35,11 +35,11 @@ export async function pickPhoto(_from: 'camera' | 'library', side = 2200): Promi
   if (image.size > LIMITS.attachmentBytes) throw new Error(t('That photo is larger than 8 MB. Choose a smaller one.'));
   return { uri: URL.createObjectURL(image), mime: image.type || 'image/jpeg' };
 }
-export async function pickTextFile(): Promise<{ name: string; text: string } | null> {
-  const file = await pick('.csv,text/csv,text/plain');
+export async function pickTableFile(): Promise<{ name: string; bytes: Uint8Array } | null> {
+  const file = await pick('.csv,.tsv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   if (!file) return null;
   if (file.size > LIMITS.attachmentBytes) throw new Error(t('That file is too large.'));
-  return { name: file.name, text: await file.text() };
+  return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
 }
 export async function copy(text: string): Promise<void> {
   try {
