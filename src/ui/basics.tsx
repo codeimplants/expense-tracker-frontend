@@ -33,6 +33,9 @@ export function Stack({ children, gap = space.l, style }: { children: ReactNode;
 
 type ButtonKind = 'primary' | 'secondary' | 'neutral' | 'plain' | 'danger';
 type Press = { pressed: boolean; hovered?: boolean };
+/** Only a mouse lights up cards and rows. Under a finger they would flash each time somebody starts to scroll. */
+const mouse = Platform.OS === 'web' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+export const cardFill = (c: Colors, { pressed, hovered }: Press, rest = 'transparent'): string => (!mouse ? rest : pressed ? c.accentSoft : hovered ? c.subtle : rest);
 /** Buttons give way a little under the finger. */
 const press = (pressed: boolean, off = false) => ({ transform: [{ scale: pressed && !off ? 0.96 : 1 }], ...(Platform.OS === 'web' ? ({ transitionProperty: 'transform, opacity', transitionDuration: '120ms' } as object) : null) });
 export function Button({ label, onPress, kind = 'primary', icon, busy, disabled, small, style, hint }: {
@@ -99,7 +102,7 @@ export function ListRow({ left, title, subtitle, right, onPress, label, selected
   const base: ViewStyle = { minHeight: 66, paddingHorizontal: space.l, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: space.m };
   if (!onPress) return <View style={base} testID={testID}>{body}</View>;
   return (
-    <Pressable role="button" aria-label={label} testID={testID} onPress={onPress} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [base, { backgroundColor: selected || pressed ? c.accentSoft : hovered ? c.subtle : 'transparent' }]}>
+    <Pressable role="button" aria-label={label} testID={testID} onPress={onPress} style={(state: Press) => [base, { backgroundColor: selected ? c.accentSoft : cardFill(c, state) }]}>
       {body}
     </Pressable>
   );

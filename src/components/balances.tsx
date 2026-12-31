@@ -2,7 +2,7 @@ import { uuidv7, type Group } from '@app/contract';
 import { discardChange, messageOf, recordTransfer, undoBatch, useBalances, useDebts } from '@app/data';
 import { formatMoney, type CurrencyDebt } from '@app/money';
 import { useRouter } from '@app/nav';
-import { Button, List, percent, tabular, Text, today, Track, useColors, useOverlays, SwipeButton, useWide } from '@app/ui';
+import { cardFill, Button, List, percent, tabular, Text, today, Track, useColors, useOverlays, SwipeButton, useWide } from '@app/ui';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { t } from '@/i18n';
@@ -55,7 +55,7 @@ export function GroupBalances({ group: g }: { group: Group }) {
             const amount = formatMoney(d.amountMinor, d.currency);
             return (
               <Pressable key={keyOf(d)} testID="debt-row" role="button" disabled={!write} onPress={() => setPaying(d)} aria-label={t('{from} pays {to} {amount}', { from: cap(nameIn(g, d.from, t('You'))), to: nameIn(g, d.to, t('you')), amount })} {...(write ? { accessibilityHint: t('Records this payment') } : {})}
-                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ paddingHorizontal: 10, paddingVertical: 12, backgroundColor: pressed || hovered ? c.accentSoft : 'transparent' })}>
+                style={(state: { pressed: boolean; hovered?: boolean }) => ({ paddingHorizontal: 10, paddingVertical: 12, backgroundColor: cardFill(c, state) })}>
                 <PayArrow g={g} from={d.from} to={d.to} word={t('pays')} amount={amount} />
               </Pressable>
             );
@@ -73,7 +73,7 @@ export function GroupBalances({ group: g }: { group: Group }) {
           const name = cap(nameIn(g, b.memberId, t('You')));
           const amount = formatMoney(abs(b.amountMinor), b.currency);
           return (
-            <Pressable key={b.memberId + b.currency} testID="balance-row" role="button" aria-label={`${name} ${words} ${amount}`} accessibilityHint={t('Shows the expenses behind this balance')} onPress={() => how(`member=${b.memberId}&currency=${b.currency}`)} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: pressed || hovered ? c.accentSoft : 'transparent' })}>
+            <Pressable key={b.memberId + b.currency} testID="balance-row" role="button" aria-label={`${name} ${words} ${amount}`} accessibilityHint={t('Shows the expenses behind this balance')} onPress={() => how(`member=${b.memberId}&currency=${b.currency}`)} style={(state: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: cardFill(c, state) })}>
               <Face g={g} id={b.memberId} size={40} />
               <View style={{ flex: 1, gap: 6 }}>
                 <View style={{ flexDirection: 'row', gap: 8 }}><Text variant="strong" numberOfLines={1} style={{ flex: 1 }}>{name}</Text><Text variant="label" tone={up ? 'positive' : 'negative'} style={{ fontFamily: 'Figtree_400Regular' }}>{words} <Text variant="label" tone={up ? 'positive' : 'negative'} style={[tabular, { fontFamily: 'Figtree_700Bold' }]}>{amount}</Text></Text></View>

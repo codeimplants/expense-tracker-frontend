@@ -1,7 +1,7 @@
 import { useFriends, useGroups, useLatest, useOverall, useSession, type Latest, type Person } from '@app/data';
 import { formatMoney } from '@app/money';
 import { useRouter } from '@app/nav';
-import { Avatar, Button, dateText, Icon, IconButton, IconTile, List, ListRow, Row, tabular, Text, useColors, useWide, type IconName } from '@app/ui';
+import { cardFill, Avatar, Button, dateText, Icon, IconButton, IconTile, List, ListRow, Row, tabular, Text, useColors, useWide, type IconName } from '@app/ui';
 import type { Group } from '@app/contract';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -50,7 +50,7 @@ function Start({ type, title, detail, color }: ReturnType<typeof STARTS>[number]
   const wide = useWide();
   return (
     <Pressable role="button" aria-label={`${t('Make a group')}: ${title}. ${detail}`} onPress={() => router.push(`/group/new?type=${type}`)}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexGrow: 1, flexBasis: wide ? '20%' : '40%', minWidth: 0, padding: 14, gap: 10, borderRadius: 20, backgroundColor: pressed ? c.accentSoft : hovered ? c.subtle : c.surface, borderWidth: 1, borderColor: c.edge })}>
+      style={(state: { pressed: boolean; hovered?: boolean }) => ({ flexGrow: 1, flexBasis: wide ? '20%' : '40%', minWidth: 0, padding: 14, gap: 10, borderRadius: 20, backgroundColor: cardFill(c, state, c.surface), borderWidth: 1, borderColor: c.edge })}>
       <IconTile icon={groupIcon[type]} color={color} size={44} />
       <View><Text variant="strong">{title}</Text><Text variant="small" tone="textMuted">{detail}</Text></View>
     </Pressable>
@@ -96,7 +96,7 @@ function Next({ groups, fresh }: { groups: readonly Group[]; fresh: boolean }) {
   const alone = groups.find((g) => activeMembers(g).length === 1);
   const tile = (icon: IconName, color: string, title: string, onPress: () => void) => (
     <Pressable key={title} role="button" aria-label={title} onPress={onPress}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 6, gap: 8, borderRadius: 20, backgroundColor: pressed ? c.accentSoft : hovered ? c.subtle : c.surface, borderWidth: 1, borderColor: c.edge })}>
+      style={(state: { pressed: boolean; hovered?: boolean }) => ({ flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 6, gap: 8, borderRadius: 20, backgroundColor: cardFill(c, state, c.surface), borderWidth: 1, borderColor: c.edge })}>
       <IconTile icon={icon} color={color} size={44} /><Text variant="label" center numberOfLines={2}>{title}</Text>
     </Pressable>
   );

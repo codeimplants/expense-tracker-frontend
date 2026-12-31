@@ -1,7 +1,7 @@
 import type { Group } from '@app/contract';
 import { blankItem, fillRest, readAmount, toDefaultSplit, type ExpenseForm, type ExtraDraft, type FormResult, type ItemDraft } from '@app/data';
 import { formatFixed, formatMoney, parseFixed, type ItemKind, type SplitType } from '@app/money';
-import { Banner, Button, Card, Chip, IconButton, Input, List, Row, Segments, Sheet, Stack, Switch, tabular, Text, Tick, useColors, type Choice, Panel } from '@app/ui';
+import { cardFill, Banner, Button, Card, Chip, IconButton, Input, List, Row, Segments, Sheet, Stack, Switch, tabular, Text, Tick, useColors, type Choice, Panel } from '@app/ui';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { activeMembers, cap, nameIn, plural } from './words';
@@ -194,7 +194,7 @@ export function PayerSheet({ open, onClose, form, set, group, result }: { open: 
           const name = m.id === group.myMemberId ? t('You') : m.name;
           if (several) return <Person key={m.id} g={group} id={m.id} name={name}><Input aria-label={t(income ? '{name} received' : '{name} paid', { name })} value={form.payers[m.id] ?? ''} onChangeText={(v) => set({ payers: { ...form.payers, [m.id]: v } })} keyboardType="decimal-pad" number="sum" placeholder="0" style={[small, { width: 116 }]} /></Person>;
           return (
-            <Pressable key={m.id} role="radio" aria-checked={chosen === m.id} aria-label={name} onPress={() => { set({ payers: { [m.id]: '' } }); onClose(); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 14, backgroundColor: pressed ? c.accentSoft : 'transparent' })}>
+            <Pressable key={m.id} role="radio" aria-checked={chosen === m.id} aria-label={name} onPress={() => { set({ payers: { [m.id]: '' } }); onClose(); }} style={(state) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 14, backgroundColor: cardFill(c, state) })}>
               <Face g={group} id={m.id} size={40} /><Text variant="strong" style={{ flex: 1 }} numberOfLines={1}>{name}</Text>{chosen === m.id ? <Tick checked /> : null}
             </Pressable>
           );
